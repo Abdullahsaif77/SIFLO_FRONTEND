@@ -1,0 +1,132 @@
+import React, { useEffect, useState } from 'react'
+import {
+  StyleSheet,
+  View,
+  Text,
+  Image,
+  Animated,
+  Dimensions,
+  SafeAreaView,
+  StatusBar,
+} from 'react-native'
+
+const { width } = Dimensions.get('window')
+const Siflo = require('../../assets/siflo.png')
+
+type SplashScreenProps = {
+  onFinishLoading?: () => void
+}
+
+export const SplashScreen = ({ onFinishLoading }: SplashScreenProps) => {
+  const [progressAnim] = useState(() => new Animated.Value(0))
+  const [fadeAnim] = useState(() => new Animated.Value(1))
+  const [loadingText, setLoadingText] = useState('Initializing POS System...')
+
+  useEffect(() => {
+    const textTimer1 = setTimeout(() => {
+      setLoadingText('Loading Inventory & Catalog...')
+    }, 1000)
+
+    const textTimer2 = setTimeout(() => {
+      setLoadingText('Connecting to Siflo Engine...')
+    }, 2000)
+
+    Animated.timing(progressAnim, {
+      toValue: 1,
+      duration: 3000,
+      useNativeDriver: false,
+    }).start(() => {
+      onFinishLoading?.()
+    })
+
+    return () => {
+      clearTimeout(textTimer1)
+      clearTimeout(textTimer2)
+    }
+  }, [progressAnim, onFinishLoading])
+
+  const progressWidth = progressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 280],
+  })
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
+        <View style={styles.logoContainer}>
+          <Image source={Siflo} style={styles.logo} resizeMode="contain" />
+        </View>
+
+        <View style={styles.loaderContainer}>
+          <View style={styles.progressBarBackground}>
+            <Animated.View style={[styles.progressBarFill, { width: progressWidth }]} />
+          </View>
+          <Text style={styles.loadingText}>{loadingText}</Text>
+        </View>
+      </Animated.View>
+
+      <View style={styles.footer}>
+        <Text style={styles.versionText}>v1.0.0 • Siflo POS System</Text>
+      </View>
+    </SafeAreaView>
+  )
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  logoContainer: {
+    marginBottom: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: {
+    width: width * 0.65, // 👈 fixed: was 2x (overflowing)
+    height: 300,
+  },
+  loaderContainer: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  progressBarBackground: {
+    width: 280,
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: '#10B981',
+    borderRadius: 3,
+  },
+  loadingText: {
+    marginTop: 14,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#6B7280',
+    letterSpacing: 0.2,
+  },
+  footer: {
+    paddingBottom: 24,
+  },
+  versionText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '400',
+  },
+})
+
+export default SplashScreen

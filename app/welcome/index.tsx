@@ -12,9 +12,15 @@ import {
   Platform,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { router } from 'expo-router'
 
 const { width, height } = Dimensions.get('window')
 const Siflo = require('../../assets/siflo.png')
+
+type WelcomeScreenProps = {
+  onGetStarted?: () => void
+  onSignIn?: () => void
+}
 
 const FEATURES = [
   {
@@ -32,14 +38,22 @@ const FEATURES = [
     title: 'Sales insights',
     description: 'Understand performance with clear, live reporting.',
   },
-]
+] as const
 
-export const WelcomeScreen = ({ onGetStarted, onSignIn }) => {
+export const WelcomeScreen = ({ onGetStarted, onSignIn }: WelcomeScreenProps) => {
   const [logoAnim] = useState(() => new Animated.Value(0))
   const [contentAnim] = useState(() => new Animated.Value(0))
   const [featuresAnim] = useState(() => new Animated.Value(0))
   const [actionsAnim] = useState(() => new Animated.Value(0))
   const [slideAnim] = useState(() => new Animated.Value(24))
+
+  onGetStarted = () => {
+    router.push('/(auth)/register')
+  }
+
+  onSignIn = () => {
+    router.push('/(auth)/login')
+  }
 
   useEffect(() => {
     Animated.stagger(140, [
