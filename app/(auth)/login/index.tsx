@@ -24,6 +24,11 @@ export default function SignInScreen() {
 
       if (response.token) {
         await SecureStore.setItemAsync('token', response.token)
+        const savedToken = await SecureStore.getItemAsync('token')
+
+        console.log('========================')
+        console.log('TOKEN FROM SECURE STORE:', savedToken)
+        console.log('========================')
         router.replace('/(tabs)')
       }
     } catch (err) {

@@ -9,6 +9,7 @@ import {
   SafeAreaView,
   StatusBar,
 } from 'react-native'
+import { router } from 'expo-router'
 
 const { width } = Dimensions.get('window')
 const Siflo = require('../../assets/siflo.png')
@@ -36,7 +37,7 @@ export const SplashScreen = ({ onFinishLoading }: SplashScreenProps) => {
       duration: 3000,
       useNativeDriver: false,
     }).start(() => {
-      onFinishLoading?.()
+      router.replace('/(tabs)')
     })
 
     return () => {

@@ -7,10 +7,11 @@ export default function RootLayout() {
   return (
     <Provider store={store}>
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="/" />
-        <Stack.Screen name="welcome/index" />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="welcome" />
         <Stack.Screen name="SplashScreen/index" />
         <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(tabs)" />
       </Stack>
     </Provider>
   )
