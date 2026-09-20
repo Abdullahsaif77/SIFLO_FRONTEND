@@ -30,7 +30,7 @@ export default function Index() {
   // Token exists → show splash, then go to main app
   return (
     <SplashScreen
-      onFinishLoading={() => router.replace('/home')} // 👈 your main route
+      onFinishLoading={() => router.replace('/(tabs)/index')} // 👈 your main route
     />
   )
 }

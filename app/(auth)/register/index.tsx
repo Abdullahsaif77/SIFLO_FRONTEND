@@ -10,10 +10,14 @@ import {
   ScrollView,
   Image,
   Dimensions,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
+import { useRegisterMutation } from '../../../store/api/authApi'
+import * as SecureStore from 'expo-secure-store'
 
 const { width } = Dimensions.get('window')
 const Siflo = require('../../../assets/siflo.png')
@@ -24,113 +28,149 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
+  const [register, { isLoading, isError, error }] = useRegisterMutation()
+
+  const handleSubmit = async () => {
+    Keyboard.dismiss()
+    try {
+      const response = await register({
+        username,
+        email,
+        password,
+      }).unwrap()
+
+      if (response.token) {
+        await SecureStore.setItemAsync('token', response.token)
+        router.replace('/(tabs)/index')
+      }
+    } catch (err) {
+      console.log(err)
+    }
+  }
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Back button */}
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            activeOpacity={0.7}
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            keyboardDismissMode="interactive"
+            contentInsetAdjustmentBehavior="automatic"
           >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
-          </TouchableOpacity>
+            {/* Back button */}
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="arrow-back" size={22} color="#111827" />
+            </TouchableOpacity>
 
-          {/* Logo */}
-          <View style={styles.logoWrap}>
-            <Image source={Siflo} style={styles.logo} resizeMode="contain" />
-          </View>
-
-          {/* Header */}
-          <Text style={styles.eyebrow}>GET STARTED</Text>
-          <Text style={styles.title}>Create your account</Text>
-          <Text style={styles.subtitle}>Set up Siflo and start selling in minutes.</Text>
-
-          {/* Username */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Username</Text>
-            <View style={styles.inputWrap}>
-              <Ionicons name="person-outline" size={18} color="#9CA3AF" />
-              <TextInput
-                style={styles.input}
-                placeholder="johndoe"
-                placeholderTextColor="#9CA3AF"
-                value={username}
-                onChangeText={setUsername}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+            {/* Logo */}
+            <View style={styles.logoWrap}>
+              <Image source={Siflo} style={styles.logo} resizeMode="contain" />
             </View>
-          </View>
 
-          {/* Email */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
-            <View style={styles.inputWrap}>
-              <Ionicons name="mail-outline" size={18} color="#9CA3AF" />
-              <TextInput
-                style={styles.input}
-                placeholder="you@example.com"
-                placeholderTextColor="#9CA3AF"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-              />
-            </View>
-          </View>
+            {/* Header */}
+            <Text style={styles.eyebrow}>GET STARTED</Text>
+            <Text style={styles.title}>Create your account</Text>
+            <Text style={styles.subtitle}>Set up Siflo and start selling in minutes.</Text>
 
-          {/* Password */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.inputWrap}>
-              <Ionicons name="lock-closed-outline" size={18} color="#9CA3AF" />
-              <TextInput
-                style={styles.input}
-                placeholder="At least 6 characters"
-                placeholderTextColor="#9CA3AF"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <TouchableOpacity onPress={() => setShowPassword((s) => !s)}>
-                <Ionicons
-                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={18}
-                  color="#9CA3AF"
+            {/* Username */}
+            <View style={styles.field}>
+              <Text style={styles.label}>Username</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons name="person-outline" size={18} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="johndoe"
+                  placeholderTextColor="#9CA3AF"
+                  value={username}
+                  onChangeText={setUsername}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="next"
                 />
-              </TouchableOpacity>
+              </View>
             </View>
-          </View>
 
-          {/* Submit */}
-          <TouchableOpacity style={styles.primaryButton} activeOpacity={0.85}>
-            <Text style={styles.primaryButtonText}>Create account</Text>
-            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
+            {/* Email */}
+            <View style={styles.field}>
+              <Text style={styles.label}>Email</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons name="mail-outline" size={18} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@example.com"
+                  placeholderTextColor="#9CA3AF"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  returnKeyType="next"
+                />
+              </View>
+            </View>
 
-          {/* Sign in link */}
-          <TouchableOpacity
-            style={styles.secondaryButton}
-            activeOpacity={0.6}
-            onPress={() => router.replace('/(auth)/login')}
-          >
-            <Text style={styles.secondaryText}>
-              Already have an account? <Text style={styles.secondaryAccent}>Sign in</Text>
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
+            {/* Password */}
+            <View style={styles.field}>
+              <Text style={styles.label}>Password</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons name="lock-closed-outline" size={18} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="At least 6 characters"
+                  placeholderTextColor="#9CA3AF"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
+                />
+                <TouchableOpacity onPress={() => setShowPassword((s) => !s)}>
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color="#9CA3AF"
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Submit */}
+            <TouchableOpacity
+              style={[styles.primaryButton, isLoading && { opacity: 0.7 }]}
+              activeOpacity={0.85}
+              onPress={handleSubmit}
+              disabled={isLoading}
+            >
+              <Text style={styles.primaryButtonText}>
+                {isLoading ? 'Creating account...' : 'Create account'}
+              </Text>
+              {!isLoading && <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />}
+            </TouchableOpacity>
+
+            {/* Sign in link */}
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              activeOpacity={0.6}
+              onPress={() => router.replace('/(auth)/login')}
+            >
+              <Text style={styles.secondaryText}>
+                Already have an account? <Text style={styles.secondaryAccent}>Sign in</Text>
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
     </SafeAreaView>
   )
@@ -142,9 +182,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   scroll: {
+    flexGrow: 1, // 👈 lets content expand and push up when keyboard shows
     paddingHorizontal: 28,
     paddingTop: 8,
-    paddingBottom: 40,
+    paddingBottom: 120, // 👈 generous bottom space so last input clears keyboard
   },
   backButton: {
     width: 40,
