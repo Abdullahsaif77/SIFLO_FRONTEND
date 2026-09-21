@@ -7,6 +7,7 @@ export default function MoreLayout(): React.JSX.Element {
       <Stack.Screen name="index" />
       <Stack.Screen name="/Products" />
       <Stack.Screen name="/inventory" />
+      <Stack.Screen name="/customers" />
     </Stack>
   )
 }
