@@ -5,7 +5,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // GET /getSuppliers
     getSuppliers: build.query({
       query: (params) => ({
-        url: '/suppliers/getSuppliers',
+        url: '/getSuppliers',
         method: 'GET',
         params,
       }),
@@ -14,7 +14,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // GET /supplier/search?q=...
     searchSuppliers: build.query({
       query: (q) => ({
-        url: '/suppliers/supplier/search',
+        url: '/supplier/search',
         method: 'GET',
         params: { q },
       }),
@@ -23,7 +23,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // GET /get-supplier/:id
     getSupplier: build.query({
       query: (id) => ({
-        url: `/suppliers/get-supplier/${id}`,
+        url: `/get-supplier/${id}`,
         method: 'GET',
       }),
     }),
@@ -31,7 +31,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // POST /create-supplier
     createSupplier: build.mutation({
       query: (data) => ({
-        url: '/suppliers/create-supplier',
+        url: '/create-supplier',
         method: 'POST',
         body: data,
       }),
@@ -40,7 +40,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // PUT /update-supplier/:id
     updateSupplier: build.mutation({
       query: ({ id, ...data }) => ({
-        url: `/suppliers/update-supplier/${id}`,
+        url: `/update-supplier/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -49,7 +49,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // PATCH /deactivate-supplier/:id/deactivate
     deactivateSupplier: build.mutation({
       query: (id) => ({
-        url: `/suppliers/deactivate-supplier/${id}/deactivate`,
+        url: `/deactivate-supplier/${id}/deactivate`,
         method: 'PATCH',
       }),
     }),
@@ -57,7 +57,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // PATCH /activate-supplier/:id/activate
     activateSupplier: build.mutation({
       query: (id) => ({
-        url: `/suppliers/activate-supplier/${id}/activate`,
+        url: `/activate-supplier/${id}/activate`,
         method: 'PATCH',
       }),
     }),
@@ -65,7 +65,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // DELETE /delete-supplier/:id
     deleteSupplier: build.mutation({
       query: (id) => ({
-        url: `/suppliers/delete-supplier/${id}`,
+        url: `/delete-supplier/${id}`,
         method: 'DELETE',
       }),
     }),
@@ -73,7 +73,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
     // POST /supplier/payment
     supplierPayments: build.mutation({
       query: (data) => ({
-        url: '/suppliers/supplier/payment',
+        url: '/supplier/payment',
         method: 'POST',
         body: data,
       }),
