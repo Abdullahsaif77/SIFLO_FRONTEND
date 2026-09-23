@@ -26,6 +26,15 @@ import {
   useCustomerPaymentsMutation,
 } from '../../../../store/api/customerApi'
 
+// ---------- Theme ----------
+const THEME = {
+  primary: '#0EA5E9', // sky-500
+  primaryDark: '#0284C7', // sky-600
+  primarySoft: '#E0F2FE', // sky-50
+  primaryBorder: '#BAE6FD', // sky-200
+  primaryTint: '#F0F9FF', // sky-50 (lighter)
+}
+
 // ---------- Types ----------
 type CustomerType = 'retail' | 'wholesale' | 'vip'
 type CustomerStatus = 'active' | 'inactive'
@@ -97,7 +106,7 @@ function getInitials(name: string): string {
 }
 
 function getAvatarColor(name: string): string {
-  const palette = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#06B6D4', '#EC4899']
+  const palette = ['#0EA5E9', '#8B5CF6', '#EC4899', '#F59E0B', '#14B8A6', '#6366F1', '#F43F5E']
   const idx = (name?.charCodeAt(0) || 0) % palette.length
   return palette[idx]
 }
@@ -121,7 +130,7 @@ function balanceLabel(customer: Customer): { label: string; tone: string; bg: st
 function StatusPill({ status }: { status: CustomerStatus }) {
   const tone =
     status === 'active'
-      ? { bg: 'bg-emerald-50', text: 'text-emerald-700', label: 'Active' }
+      ? { bg: 'bg-sky-50', text: 'text-sky-700', label: 'Active' }
       : { bg: 'bg-gray-100', text: 'text-gray-600', label: 'Inactive' }
   return (
     <View className={`px-2 py-1 rounded-full ${tone.bg}`}>
@@ -135,7 +144,7 @@ function TypePill({ type }: { type: CustomerType }) {
     type === 'vip'
       ? { bg: 'bg-purple-50', text: 'text-purple-700' }
       : type === 'wholesale'
-        ? { bg: 'bg-blue-50', text: 'text-blue-700' }
+        ? { bg: 'bg-indigo-50', text: 'text-indigo-700' }
         : { bg: 'bg-gray-100', text: 'text-gray-700' }
   return (
     <View className={`px-2 py-1 rounded-full ${tone.bg}`}>
@@ -249,7 +258,7 @@ function FilterChips({
             onPress={() => onChange(opt.key)}
             activeOpacity={0.7}
             className={`px-3.5 h-9 rounded-full mr-2 items-center justify-center ${
-              isActive ? 'bg-emerald-500' : 'bg-white border border-gray-200'
+              isActive ? 'bg-sky-500' : 'bg-white border border-gray-200'
             }`}
           >
             <Text
@@ -314,7 +323,7 @@ function PickerField({
               key={opt}
               className={`px-4 py-3 ${
                 i !== options.length - 1 ? 'border-b border-gray-100' : ''
-              } ${opt === value ? 'bg-emerald-50' : ''}`}
+              } ${opt === value ? 'bg-sky-50' : ''}`}
               onPress={() => {
                 onChange(opt)
                 setOpen(false)
@@ -323,7 +332,7 @@ function PickerField({
             >
               <Text
                 className={`text-[14px] capitalize ${
-                  opt === value ? 'text-emerald-600 font-semibold' : 'text-gray-900'
+                  opt === value ? 'text-sky-600 font-semibold' : 'text-gray-900'
                 }`}
               >
                 {opt}
@@ -512,7 +521,7 @@ function CustomerForm({
 
       <TouchableOpacity
         className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-4 ${
-          submitting ? 'bg-emerald-300' : 'bg-emerald-500'
+          submitting ? 'bg-sky-300' : 'bg-sky-500'
         }`}
         activeOpacity={0.85}
         onPress={handleSubmit}
@@ -629,7 +638,7 @@ function PaymentForm({
 
       <TouchableOpacity
         className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-4 ${
-          submitting ? 'bg-emerald-300' : 'bg-emerald-500'
+          submitting ? 'bg-sky-300' : 'bg-sky-500'
         }`}
         activeOpacity={0.85}
         onPress={handleSubmit}
@@ -818,7 +827,7 @@ export default function CustomersScreen() {
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" color="#10B981" />
+        <ActivityIndicator size="large" color={THEME.primary} />
         <Text className="text-gray-500 mt-3 text-[13px]">Loading customers…</Text>
       </SafeAreaView>
     )
@@ -927,10 +936,11 @@ export default function CustomersScreen() {
             </TouchableOpacity>
             <Text className="text-[16px] font-bold text-gray-900">Customer</Text>
             <TouchableOpacity
-              className="w-10 h-10 rounded-full items-center justify-center bg-emerald-50"
+              className="w-10 h-10 rounded-full items-center justify-center"
+              style={{ backgroundColor: THEME.primarySoft }}
               onPress={() => setMode('edit')}
             >
-              <Ionicons name="create-outline" size={20} color="#10B981" />
+              <Ionicons name="create-outline" size={20} color={THEME.primary} />
             </TouchableOpacity>
           </View>
 
@@ -984,7 +994,7 @@ export default function CustomersScreen() {
                 </View>
                 <View className="h-2 rounded-full bg-gray-100 overflow-hidden">
                   <View
-                    className={`h-full ${overLimit ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                    className={`h-full ${overLimit ? 'bg-rose-500' : 'bg-sky-500'}`}
                     style={{
                       width: `${Math.min(
                         Math.max(
@@ -1043,7 +1053,7 @@ export default function CustomersScreen() {
             {/* Record Payment */}
             {selectedCustomer.currentBalance > 0 && !isInactive && (
               <TouchableOpacity
-                className="flex-row items-center justify-center bg-emerald-500 h-14 rounded-[14px] gap-2 mt-2"
+                className="flex-row items-center justify-center bg-sky-500 h-14 rounded-[14px] gap-2 mt-2"
                 onPress={() => setPaymentModal(true)}
               >
                 <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
@@ -1133,14 +1143,12 @@ export default function CustomersScreen() {
             <View className="flex-row items-center mt-1">
               <Text className="text-[12px] text-gray-500">{customers.length} total</Text>
               <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
-              <Text className="text-[12px] text-emerald-600 font-semibold">
-                {activeCount} active
-              </Text>
+              <Text className="text-[12px] text-sky-600 font-semibold">{activeCount} active</Text>
             </View>
           </View>
 
           <TouchableOpacity
-            className="flex-row items-center bg-emerald-500 pl-3 pr-4 h-11 rounded-full"
+            className="flex-row items-center bg-sky-500 pl-3 pr-4 h-11 rounded-full"
             onPress={() => setMode('add')}
             activeOpacity={0.85}
           >
@@ -1209,13 +1217,13 @@ export default function CustomersScreen() {
             <TouchableOpacity
               key={s}
               className={`px-3 py-1.5 rounded-full ${
-                sort === s ? 'bg-emerald-50' : 'bg-white border border-gray-200'
+                sort === s ? 'bg-sky-50' : 'bg-white border border-gray-200'
               }`}
               onPress={() => setSort(s)}
             >
               <Text
                 className={`text-[11px] font-semibold capitalize ${
-                  sort === s ? 'text-emerald-600' : 'text-gray-600'
+                  sort === s ? 'text-sky-600' : 'text-gray-600'
                 }`}
               >
                 {s}

@@ -41,7 +41,7 @@ export default function RegisterScreen() {
 
       if (response.token) {
         await SecureStore.setItemAsync('token', response.token)
-        router.replace('/(tabs)/index')
+        router.replace('/(tabs)')
       }
     } catch (err) {
       console.log(err)

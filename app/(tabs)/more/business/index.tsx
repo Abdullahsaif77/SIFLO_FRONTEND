@@ -1,8 +1,11 @@
+// screens/BusinessInfoScreen.tsx
 import React, { useState } from 'react'
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
+import * as SecureStore from 'expo-secure-store' // ✅ NEW
+import { useRouter } from 'expo-router' // ✅ NEW
 
 import {
   useGetBusinessInfoQuery,
@@ -18,6 +21,7 @@ const THEME = {
   tint: '#EFF6FF',
   tintBorder: '#BFDBFE',
   textOnHero: '#DBEAFE',
+  danger: '#F43F5E', // ✅ NEW — for logout
 }
 
 // ---------- Types ----------
@@ -41,23 +45,26 @@ const EMPTY_FORM: BusinessForm = {
   notes: '',
 }
 
+// ✅ NEW — change this to match your actual SecureStore key
+const TOKEN_KEY = 'token'
+
 // ================================================================
 // SCREEN
 // ================================================================
 export default function BusinessInfoScreen() {
+  const router = useRouter() // ✅ NEW
+
   const { data, isLoading, refetch } = useGetBusinessInfoQuery()
   const [createBusinessInfo, { isLoading: creating }] = useCreateBusinessInfoMutation()
   const [updateBusinessInfo, { isLoading: updating }] = useUpdateBusinessInfoMutation()
 
   const business = data?.business
 
-  // Only store what the user has actually changed.
-  // Everything else is derived from `business` (or EMPTY_FORM for a new one).
   const [formEdits, setFormEdits] = useState<Partial<BusinessForm>>({})
   const [errors, setErrors] = useState<Partial<Record<keyof BusinessForm, string>>>({})
   const [editing, setEditing] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false) // ✅ NEW
 
-  // Derived — always up to date, no effect needed.
   const form: BusinessForm = {
     name: formEdits.name ?? business?.name ?? '',
     phone: formEdits.phone ?? business?.phone ?? '',
@@ -69,8 +76,6 @@ export default function BusinessInfoScreen() {
   }
 
   const dirty = Object.keys(formEdits).length > 0
-
-  // If there's no business yet, auto-enter edit mode (derived, not effect).
   const showForm = editing || (!isLoading && !business)
 
   const setField = (key: keyof BusinessForm, value: string) => {
@@ -112,7 +117,7 @@ export default function BusinessInfoScreen() {
         await createBusinessInfo(payload).unwrap()
         Alert.alert('Success', 'Business info saved')
       }
-      setFormEdits({}) // clear overrides — server value takes over
+      setFormEdits({})
       setEditing(false)
       refetch()
     } catch (err: any) {
@@ -124,6 +129,41 @@ export default function BusinessInfoScreen() {
     setFormEdits({})
     setErrors({})
     setEditing(false)
+  }
+
+  // ✅ NEW — Logout flow
+  const performLogout = async () => {
+    setLoggingOut(true)
+    try {
+      // 1. Remove the token from SecureStore
+      await SecureStore.deleteItemAsync(TOKEN_KEY)
+
+      // 2. If you also store user info, remove it too:
+      // await SecureStore.deleteItemAsync('user')
+      // await SecureStore.deleteItemAsync('refreshToken')
+
+      // 3. Clear any in-memory auth state (if you have it)
+      // e.g. dispatch(logoutAction())
+      // Or if using RTK Query apiSlice: dispatch(apiSlice.util.resetApiState())
+
+      // 4. Navigate to login / welcome
+      router.replace('/(auth)/login')
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to log out')
+    } finally {
+      setLoggingOut(false)
+    }
+  }
+
+  const handleLogout = () => {
+    Alert.alert('Log Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: performLogout,
+      },
+    ])
   }
 
   const busy = creating || updating
@@ -420,6 +460,33 @@ export default function BusinessInfoScreen() {
             </View>
           </View>
         ) : null}
+
+        {/* ✅ NEW — Logout button (always visible at bottom) */}
+        <View className="px-5 mt-10 mb-4">
+          <TouchableOpacity
+            onPress={handleLogout}
+            disabled={loggingOut}
+            className="flex-row items-center justify-center gap-2 h-14 rounded-2xl border"
+            style={{
+              backgroundColor: loggingOut ? '#FEE2E2' : '#FFF1F2',
+              borderColor: '#FECDD3',
+            }}
+            activeOpacity={0.85}
+          >
+            {loggingOut ? (
+              <ActivityIndicator color={THEME.danger} />
+            ) : (
+              <>
+                <Ionicons name="log-out-outline" size={18} color={THEME.danger} />
+                <Text className="text-rose-600 text-[15px] font-bold">Log Out</Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          <Text className="text-[11px] text-gray-400 text-center mt-3">
+            You&apos;ll need to sign in again to access your account.
+          </Text>
+        </View>
       </KeyboardAwareScrollView>
     </SafeAreaView>
   )

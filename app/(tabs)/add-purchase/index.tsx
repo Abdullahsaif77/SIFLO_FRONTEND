@@ -26,6 +26,14 @@ import {
 import { useGetSuppliersQuery } from '../../../store/api/SuppliersApi'
 import { useGetProductsQuery } from '../../../store/api/ProductsApi'
 
+// ---------- Theme ----------
+const THEME = {
+  primary: '#6366F1', // indigo-500
+  primaryDark: '#4F46E5', // indigo-600
+  primarySoft: '#E0E7FF', // indigo-100
+  primaryTint: '#EEF2FF', // indigo-50
+}
+
 // ---------- Types ----------
 type PaymentStatus = 'paid' | 'unpaid' | 'partial'
 type PurchaseType = 'cash' | 'credit' | 'partial'
@@ -75,15 +83,14 @@ type Purchase = {
 
 type ScreenMode = 'list' | 'details' | 'add'
 
-// Draft item for the form
 type DraftItem = {
   key: string
-  product: string // product id
+  product: string
   productName: string
   productSku: string
-  quantity: string // string for input
-  price: string // string for input
-  discount: string // string for input
+  quantity: string
+  price: string
+  discount: string
 }
 
 // ---------- Helpers ----------
@@ -113,7 +120,7 @@ function num(v: string | number): number {
   return Number.isFinite(n) ? n : 0
 }
 
-// ---------- Badges ----------
+// ---------- Badges (semantic colors — unchanged) ----------
 function PaymentBadge({ status }: { status: PaymentStatus }) {
   const tone =
     status === 'paid'
@@ -159,8 +166,8 @@ function PurchaseCard({ purchase, onPress }: { purchase: Purchase; onPress: () =
     >
       <View className="flex-row items-start justify-between mb-2">
         <View className="flex-row items-center flex-1">
-          <View className="w-11 h-11 rounded-xl items-center justify-center mr-3 bg-emerald-50">
-            <Ionicons name="cart-outline" size={22} color="#10B981" />
+          <View className="w-11 h-11 rounded-xl items-center justify-center mr-3 bg-indigo-50">
+            <Ionicons name="cart-outline" size={22} color={THEME.primary} />
           </View>
           <View className="flex-1">
             <Text className="text-[14px] font-semibold text-gray-900" numberOfLines={1}>
@@ -254,7 +261,7 @@ function FilterChips({
             onPress={() => onChange(opt.key)}
             activeOpacity={0.7}
             className={`px-3.5 h-9 rounded-full mr-2 items-center justify-center ${
-              isActive ? 'bg-emerald-500' : 'bg-white border border-gray-200'
+              isActive ? 'bg-indigo-500' : 'bg-white border border-gray-200'
             }`}
           >
             <Text
@@ -310,7 +317,6 @@ function CreatePurchaseModal({
 }) {
   const [createPurchase, { isLoading: submitting }] = useCreatePurchaseMutation()
 
-  // Suppliers + Products
   const { data: suppliersData, isLoading: loadingSuppliers } = useGetSuppliersQuery(
     { limit: 200 },
     { skip: !visible }
@@ -322,12 +328,20 @@ function CreatePurchaseModal({
   const suppliers = suppliersData?.suppliers || suppliersData || []
   const products = productsData?.products || productsData || []
 
-  // Form state
+  // Key counter — monotonic, no Date.now() in render
+  const [keyCounter, setKeyCounter] = useState(0)
+  const nextKey = () => {
+    const next = keyCounter + 1
+    setKeyCounter(next)
+    return `k-${next}`
+  }
+
   const [supplierId, setSupplierId] = useState('')
   const [supplierOpen, setSupplierOpen] = useState(false)
+
   const [items, setItems] = useState<DraftItem[]>(() => [
     {
-      key: `k-${Date.now()}`,
+      key: 'k-1',
       product: '',
       productName: '',
       productSku: '',
@@ -336,7 +350,8 @@ function CreatePurchaseModal({
       discount: '0',
     },
   ])
-  const [pickerFor, setPickerFor] = useState<string | null>(null) // which item's product picker is open
+
+  const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [productQuery, setProductQuery] = useState('')
 
   const [discount, setDiscount] = useState('0')
@@ -350,7 +365,6 @@ function CreatePurchaseModal({
 
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  // ---------- Derived totals ----------
   const lineSubtotals = items.map((it) => {
     const qty = num(it.quantity)
     const price = num(it.price)
@@ -364,7 +378,6 @@ function CreatePurchaseModal({
   const grandTotal = Math.max(0, subtotal - discountAmount + num(tax))
   const remainingAmount = Math.max(0, grandTotal - num(paidAmount))
 
-  // ---------- Reset ----------
   const resetForm = () => {
     setSupplierId('')
     setSupplierOpen(false)
@@ -395,12 +408,12 @@ function CreatePurchaseModal({
     onClose()
   }
 
-  // ---------- Items ----------
   const addItem = () => {
+    const newKey = nextKey()
     setItems((prev) => [
       ...prev,
       {
-        key: `k-${Date.now()}-${prev.length}`,
+        key: newKey,
         product: '',
         productName: '',
         productSku: '',
@@ -419,7 +432,6 @@ function CreatePurchaseModal({
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)))
   }
 
-  // Filtered products for the picker
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase()
     if (!q) return products
@@ -431,7 +443,6 @@ function CreatePurchaseModal({
     )
   }, [products, productQuery])
 
-  // ---------- Validation ----------
   const validate = () => {
     const next: Record<string, string> = {}
     if (!supplierId) next.supplier = 'Supplier is required'
@@ -449,7 +460,6 @@ function CreatePurchaseModal({
     return Object.keys(next).length === 0
   }
 
-  // ---------- Submit ----------
   const handleSubmit = async () => {
     if (!validate()) return
 
@@ -479,19 +489,16 @@ function CreatePurchaseModal({
     }
   }
 
-  // Selected supplier display
   const selectedSupplier = suppliers.find((s: any) => s._id === supplierId)
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View className="bg-white rounded-t-3xl" style={{ maxHeight: '95%' }}>
-          {/* Handle */}
           <View className="items-center pt-3 pb-1">
             <View className="w-10 h-1 rounded-full bg-gray-300" />
           </View>
 
-          {/* Header */}
           <View className="flex-row items-center justify-between px-5 py-3 border-b border-gray-100">
             <TouchableOpacity
               onPress={handleClose}
@@ -559,7 +566,7 @@ function CreatePurchaseModal({
                           key={s._id}
                           className={`px-4 py-3 ${
                             i !== suppliers.length - 1 ? 'border-b border-gray-100' : ''
-                          } ${isSel ? 'bg-emerald-50' : ''}`}
+                          } ${isSel ? 'bg-indigo-50' : ''}`}
                           onPress={() => {
                             setSupplierId(s._id)
                             setSupplierOpen(false)
@@ -572,7 +579,7 @@ function CreatePurchaseModal({
                         >
                           <Text
                             className={`text-[14px] ${
-                              isSel ? 'text-emerald-600 font-semibold' : 'text-gray-900'
+                              isSel ? 'text-indigo-600 font-semibold' : 'text-gray-900'
                             }`}
                           >
                             {s.name}
@@ -594,14 +601,13 @@ function CreatePurchaseModal({
                 Items *
               </Text>
               <TouchableOpacity onPress={addItem} className="flex-row items-center">
-                <Ionicons name="add-circle-outline" size={18} color="#10B981" />
-                <Text className="text-emerald-600 text-[12px] font-bold ml-1">Add Item</Text>
+                <Ionicons name="add-circle-outline" size={18} color={THEME.primary} />
+                <Text className="text-indigo-600 text-[12px] font-bold ml-1">Add Item</Text>
               </TouchableOpacity>
             </View>
 
             {items.map((it, idx) => (
               <View key={it.key} className="bg-gray-50 rounded-2xl border border-gray-200 p-3 mb-3">
-                {/* Row 1: product picker */}
                 <TouchableOpacity
                   className={`flex-row items-center justify-between bg-white border rounded-xl px-3 h-[46px] mb-2 ${
                     errors[`item-${idx}-product`] ? 'border-red-300' : 'border-gray-200'
@@ -626,7 +632,6 @@ function CreatePurchaseModal({
                   )}
                 </TouchableOpacity>
 
-                {/* Row 2: qty, price, discount */}
                 <View className="flex-row gap-2">
                   <View className="flex-1">
                     <Text className="text-[10px] text-gray-500 mb-1 ml-1">Qty</Text>
@@ -671,7 +676,6 @@ function CreatePurchaseModal({
                   </View>
                 </View>
 
-                {/* Row 3: subtotal + delete */}
                 <View className="flex-row items-center justify-between mt-2.5">
                   <Text className="text-[11px] text-gray-500">
                     Subtotal:{' '}
@@ -706,7 +710,7 @@ function CreatePurchaseModal({
                   <TouchableOpacity
                     className={`w-12 items-center justify-center border-t border-b border-r rounded-r-xl ${
                       discountType === 'percent'
-                        ? 'bg-emerald-500 border-emerald-500'
+                        ? 'bg-indigo-500 border-indigo-500'
                         : 'bg-white border-gray-200'
                     }`}
                     onPress={() => setDiscountType((v) => (v === 'fixed' ? 'percent' : 'fixed'))}
@@ -750,7 +754,7 @@ function CreatePurchaseModal({
                     key={m}
                     onPress={() => setPaymentMethod(m)}
                     className={`px-3.5 h-9 rounded-full items-center justify-center ${
-                      active ? 'bg-emerald-500' : 'bg-white border border-gray-200'
+                      active ? 'bg-indigo-500' : 'bg-white border border-gray-200'
                     }`}
                   >
                     <Text
@@ -779,10 +783,10 @@ function CreatePurchaseModal({
                 onChangeText={(t) => setPaidAmount(t.replace(/[^0-9.]/g, ''))}
               />
               <TouchableOpacity
-                className="w-20 items-center justify-center bg-emerald-50 border-t border-b border-r border-emerald-200 rounded-r-xl"
+                className="w-20 items-center justify-center bg-indigo-50 border-t border-b border-r border-indigo-200 rounded-r-xl"
                 onPress={() => setPaidAmount(String(grandTotal))}
               >
-                <Text className="text-emerald-700 text-[11px] font-bold">Pay All</Text>
+                <Text className="text-indigo-700 text-[11px] font-bold">Pay All</Text>
               </TouchableOpacity>
             </View>
             {errors.paid ? (
@@ -803,7 +807,7 @@ function CreatePurchaseModal({
             />
 
             {/* ---------- Totals summary ---------- */}
-            <View className="bg-emerald-50 rounded-2xl p-4 mb-4">
+            <View className="bg-indigo-50 rounded-2xl p-4 mb-4">
               <View className="flex-row justify-between mb-1.5">
                 <Text className="text-[12px] text-gray-600">Subtotal</Text>
                 <Text className="text-[12px] font-semibold text-gray-900">
@@ -824,10 +828,10 @@ function CreatePurchaseModal({
                   + {formatPKR(num(tax))}
                 </Text>
               </View>
-              <View className="h-[1px] bg-emerald-200 my-2" />
+              <View className="h-[1px] bg-indigo-200 my-2" />
               <View className="flex-row justify-between mb-1.5">
                 <Text className="text-[13px] font-bold text-gray-900">Grand Total</Text>
-                <Text className="text-[14px] font-bold text-emerald-700">
+                <Text className="text-[14px] font-bold text-indigo-700">
                   {formatPKR(grandTotal)}
                 </Text>
               </View>
@@ -846,7 +850,7 @@ function CreatePurchaseModal({
             {/* ---------- Submit ---------- */}
             <TouchableOpacity
               className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 ${
-                submitting ? 'bg-emerald-300' : 'bg-emerald-500'
+                submitting ? 'bg-indigo-300' : 'bg-indigo-500'
               }`}
               onPress={handleSubmit}
               disabled={submitting}
@@ -904,7 +908,7 @@ function CreatePurchaseModal({
             <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
               {loadingProducts ? (
                 <View className="py-10 items-center">
-                  <ActivityIndicator color="#10B981" />
+                  <ActivityIndicator color={THEME.primary} />
                 </View>
               ) : filteredProducts.length === 0 ? (
                 <View className="py-10 items-center">
@@ -946,7 +950,7 @@ function CreatePurchaseModal({
                         {p.category?.name ? ` · ${p.category.name}` : ''}
                       </Text>
                     </View>
-                    <Text className="text-[12px] font-semibold text-emerald-600">
+                    <Text className="text-[12px] font-semibold text-indigo-600">
                       {p.purchasePrice !== undefined ? formatPKR(p.purchasePrice) : '—'}
                     </Text>
                   </TouchableOpacity>
@@ -968,7 +972,6 @@ export default function PurchasesScreen() {
   const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | PurchaseStatus>('all')
 
-  // ---------- List query ----------
   const {
     data: purchasesData,
     isLoading,
@@ -980,7 +983,6 @@ export default function PurchasesScreen() {
     limit: 50,
   })
 
-  // ---------- Search query ----------
   const { data: searchData, isFetching: searching } = useSearchPurchasesQuery(query, {
     skip: query.trim().length === 0,
   })
@@ -992,7 +994,6 @@ export default function PurchasesScreen() {
     return purchasesData?.purchases || []
   }, [query, searchData, purchasesData])
 
-  // ---------- Single ----------
   const { data: singleData } = useGetPurchaseQuery(selectedId!, {
     skip: !selectedId,
   })
@@ -1004,10 +1005,8 @@ export default function PurchasesScreen() {
     return singleData?.purchase ?? purchases.find((p) => p._id === selectedId) ?? null
   }, [singleData, purchases, selectedId, query])
 
-  // ---------- Mutations ----------
   const [cancelPurchase, { isLoading: cancelling }] = useCancelPurchaseMutation()
 
-  // ---------- Handlers ----------
   const handleCancel = (id: string, invoiceNumber: string) => {
     Alert.prompt
       ? Alert.prompt(
@@ -1049,11 +1048,10 @@ export default function PurchasesScreen() {
         ])
   }
 
-  // ---------- Loading ----------
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" color="#10B981" />
+        <ActivityIndicator size="large" color={THEME.primary} />
         <Text className="text-gray-500 mt-3 text-[13px]">Loading purchases…</Text>
       </SafeAreaView>
     )
@@ -1084,8 +1082,8 @@ export default function PurchasesScreen() {
 
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
           <View className="items-center mb-6">
-            <View className="w-20 h-20 rounded-2xl bg-emerald-50 items-center justify-center mb-3">
-              <Ionicons name="cart-outline" size={36} color="#10B981" />
+            <View className="w-20 h-20 rounded-2xl bg-indigo-50 items-center justify-center mb-3">
+              <Ionicons name="cart-outline" size={36} color={THEME.primary} />
             </View>
             <Text className="text-[20px] font-bold text-gray-900 text-center">
               {p.invoiceNumber}
@@ -1253,7 +1251,7 @@ export default function PurchasesScreen() {
           </View>
 
           <TouchableOpacity
-            className="flex-row items-center bg-emerald-500 pl-3 pr-4 h-11 rounded-full"
+            className="flex-row items-center bg-indigo-500 pl-3 pr-4 h-11 rounded-full"
             onPress={() => setMode('add')}
           >
             <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
@@ -1319,7 +1317,6 @@ export default function PurchasesScreen() {
         }
       />
 
-      {/* ---------- CREATE PURCHASE MODAL ---------- */}
       <CreatePurchaseModal
         visible={mode === 'add'}
         onClose={() => setMode('list')}

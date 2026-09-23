@@ -75,7 +75,7 @@ const SECTIONS: Section[] = [
         description: 'Record sales and invoices',
         icon: 'cart-outline',
         color: '#10B981',
-        route: '/more/sales',
+        route: '/(tabs)/sales',
       },
       {
         key: 'sale-returns',
@@ -160,6 +160,28 @@ const SECTIONS: Section[] = [
         icon: 'bar-chart-outline',
         color: '#3B82F6',
         route: '/more/reports',
+      },
+    ],
+  },
+  {
+    key: 'backup',
+    title: 'Backup & Data',
+    items: [
+      {
+        key: 'backup-restore',
+        label: 'Backup & Restore',
+        description: 'Back up your data or restore a previous backup',
+        icon: 'cloud-upload-outline',
+        color: '#0EA5E9',
+        route: '/more/backup',
+      },
+      {
+        key: 'export-data',
+        label: 'Export Data',
+        description: 'Export sales, purchases, and products to CSV/Excel',
+        icon: 'download-outline',
+        color: '#14B8A6',
+        route: '/more/export',
       },
     ],
   },

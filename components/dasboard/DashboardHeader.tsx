@@ -14,15 +14,7 @@ export function DashboardHeader(): React.JSX.Element {
       <View className="flex-row items-center gap-3">
         <TouchableOpacity
           className="w-11 h-11 rounded-full bg-gray-100 items-center justify-center"
-          onPress={() => router.push('/(tabs)/notifications' as never)}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="notifications-outline" size={22} color="#111827" />
-          <View className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-rose-500" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          className="w-11 h-11 rounded-full bg-gray-100 items-center justify-center"
-          onPress={() => router.push('/(tabs)/profile' as never)}
+          onPress={() => router.push('/more/business' as never)}
           activeOpacity={0.7}
         >
           <Ionicons name="person-outline" size={22} color="#111827" />
