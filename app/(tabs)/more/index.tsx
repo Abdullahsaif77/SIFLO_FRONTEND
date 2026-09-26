@@ -151,7 +151,7 @@ const SECTIONS: Section[] = [
         description: 'Print or share documents',
         icon: 'document-text-outline',
         color: '#8B5CF6',
-        route: '/more/documents',
+        route: '/more/Invoice',
       },
       {
         key: 'reports',

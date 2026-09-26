@@ -23,7 +23,7 @@ export const SaleReturnApi = apiSlice.injectEndpoints({
     // GET /sale/:saleId  — returnable items for a sale
     getReturnsBySale: build.query({
       query: (saleId) => ({
-        url: `/sale/${saleId}`,
+        url: `/sale-returns/by-sale/${saleId}`,
         method: 'GET',
       }),
     }),
