@@ -18,7 +18,18 @@ export const apiSlice = createApi({
     },
   }),
 
-  tagTypes: ['CashSession', 'CashTransaction', 'CashBalance'],
+  tagTypes: [
+    'CashSession',
+    'CashTransaction',
+    'CashBalance',
+    'Customer',
+    'CustomerLedger',
+    'CustomerLedgerSummary',
+    'CustomerStatement',
+    'CustomerOutstanding',
+    'CustomerPayments',
+    'CustomerBalanceHistory',
+  ],
 
   endpoints: () => ({}),
 })

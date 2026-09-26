@@ -9,6 +9,16 @@ export const CustomersApi = apiSlice.injectEndpoints({
         method: 'GET',
         params,
       }),
+      providesTags: (result: any) =>
+        result?.customers
+          ? [
+              ...result.customers.map((c: any) => ({
+                type: 'Customer' as const,
+                id: c._id,
+              })),
+              { type: 'Customer' as const, id: 'LIST' },
+            ]
+          : [{ type: 'Customer' as const, id: 'LIST' }],
     }),
 
     // GET /search?q=...
@@ -18,6 +28,7 @@ export const CustomersApi = apiSlice.injectEndpoints({
         method: 'GET',
         params: { q },
       }),
+      providesTags: [{ type: 'Customer' as const, id: 'LIST' }],
     }),
 
     // GET /get-customer/:id
@@ -26,6 +37,7 @@ export const CustomersApi = apiSlice.injectEndpoints({
         url: `/get-customer/${id}`,
         method: 'GET',
       }),
+      providesTags: (_res, _err, id) => [{ type: 'Customer' as const, id }],
     }),
 
     // POST /create-customer
@@ -35,6 +47,7 @@ export const CustomersApi = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
+      invalidatesTags: [{ type: 'Customer' as const, id: 'LIST' }],
     }),
 
     // PUT /update-customer/:id
@@ -44,6 +57,10 @@ export const CustomersApi = apiSlice.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
+      invalidatesTags: (_res, _err, arg: { id: string }) => [
+        { type: 'Customer' as const, id: arg.id },
+        { type: 'Customer' as const, id: 'LIST' },
+      ],
     }),
 
     // PATCH /deactivate-customer/:id/deactivate
@@ -52,6 +69,10 @@ export const CustomersApi = apiSlice.injectEndpoints({
         url: `/deactivate-customer/${id}/deactivate`,
         method: 'PATCH',
       }),
+      invalidatesTags: (_res, _err, id: string) => [
+        { type: 'Customer' as const, id },
+        { type: 'Customer' as const, id: 'LIST' },
+      ],
     }),
 
     // PATCH /activate-customer/:id/activate
@@ -60,6 +81,10 @@ export const CustomersApi = apiSlice.injectEndpoints({
         url: `/activate-customer/${id}/activate`,
         method: 'PATCH',
       }),
+      invalidatesTags: (_res, _err, id: string) => [
+        { type: 'Customer' as const, id },
+        { type: 'Customer' as const, id: 'LIST' },
+      ],
     }),
 
     // DELETE /delete-customer/:id
@@ -68,6 +93,7 @@ export const CustomersApi = apiSlice.injectEndpoints({
         url: `/delete-customer/${id}`,
         method: 'DELETE',
       }),
+      invalidatesTags: [{ type: 'Customer' as const, id: 'LIST' }],
     }),
 
     // POST /customer-payment/payment
@@ -77,22 +103,58 @@ export const CustomersApi = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
+      invalidatesTags: (_res, _err, arg: { customerId: string }) => [
+        { type: 'Customer' as const, id: arg.customerId },
+        { type: 'Customer' as const, id: 'LIST' },
+        { type: 'CustomerLedger' as const, id: arg.customerId },
+        { type: 'CustomerLedgerSummary' as const, id: arg.customerId },
+        { type: 'CustomerOutstanding' as const, id: arg.customerId },
+        { type: 'CustomerPayments' as const, id: arg.customerId },
+        { type: 'CustomerBalanceHistory' as const, id: arg.customerId },
+      ],
     }),
 
     // POST /customer-undo-payment/:paymentId
     undoCustomerPayment: build.mutation({
-      query: (paymentId) => ({
+      query: ({ paymentId }: { paymentId: string; customerId?: string }) => ({
         url: `/customer-undo-payment/${paymentId}`,
         method: 'POST',
       }),
+      invalidatesTags: (_res, _err, arg: { paymentId: string; customerId?: string }) => {
+        const tags: any[] = [{ type: 'Customer' as const, id: 'LIST' }]
+        if (arg.customerId) {
+          tags.push(
+            { type: 'Customer' as const, id: arg.customerId },
+            { type: 'CustomerLedger' as const, id: arg.customerId },
+            { type: 'CustomerLedgerSummary' as const, id: arg.customerId },
+            { type: 'CustomerOutstanding' as const, id: arg.customerId },
+            { type: 'CustomerPayments' as const, id: arg.customerId },
+            { type: 'CustomerBalanceHistory' as const, id: arg.customerId }
+          )
+        }
+        return tags
+      },
     }),
 
     // GET /payments-history/:customerId
     getCustomerPaymentHistory: build.query({
-      query: (customerId) => ({
+      query: ({
+        customerId,
+        ...params
+      }: {
+        customerId: string
+        from?: string
+        to?: string
+        page?: number
+        limit?: number
+      }) => ({
         url: `/payments-history/${customerId}`,
         method: 'GET',
+        params,
       }),
+      providesTags: (_res, _err, arg: { customerId: string }) => [
+        { type: 'CustomerPayments' as const, id: arg.customerId },
+      ],
     }),
   }),
 })
