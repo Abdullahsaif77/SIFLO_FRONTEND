@@ -57,6 +57,8 @@ export const apiSlice = createApi({
 
     'Backup',
     'BackupLog',
+
+    'Dashboard',
   ],
 
   endpoints: () => ({}),

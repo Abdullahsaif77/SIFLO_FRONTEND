@@ -1,10 +1,24 @@
+// components/dasboard/LowStockList.tsx
 import React from 'react'
 import { View, Text } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import type { LowStockItem } from '../../components/constants/dasboard'
+
+export type LowStockItem = {
+  _id: string
+  currentStock: number
+  minimumStockLevel: number
+  product?: {
+    name?: string
+    sku?: string
+    category?: any
+  }
+}
 
 function LowStockRow({ item }: { item: LowStockItem }): React.JSX.Element {
-  const isCritical = item.stock <= item.minStock / 2
+  const stock = item.currentStock ?? 0
+  const min = item.minimumStockLevel ?? 0
+  const isCritical = stock <= min / 2
+
   return (
     <View className="flex-row items-center justify-between py-3">
       <View className="flex-row items-center flex-1">
@@ -21,15 +35,15 @@ function LowStockRow({ item }: { item: LowStockItem }): React.JSX.Element {
         </View>
         <View className="flex-1">
           <Text className="text-[13px] font-semibold text-gray-900" numberOfLines={1}>
-            {item.name}
+            {item.product?.name || 'Unknown product'}
           </Text>
           <Text className="text-[11px] text-gray-500">
-            Min {item.minStock} • Left {item.stock}
+            Min {min} • Left {stock}
           </Text>
         </View>
       </View>
       <Text className={`text-[13px] font-bold ${isCritical ? 'text-rose-600' : 'text-amber-600'}`}>
-        {item.stock}
+        {stock}
       </Text>
     </View>
   )
@@ -38,10 +52,19 @@ function LowStockRow({ item }: { item: LowStockItem }): React.JSX.Element {
 type Props = { items: LowStockItem[] }
 
 export function LowStockList({ items }: Props): React.JSX.Element {
+  if (items.length === 0) {
+    return (
+      <View className="bg-white rounded-2xl border border-gray-100 px-4 py-6 items-center">
+        <Ionicons name="checkmark-circle-outline" size={28} color="#10B981" />
+        <Text className="text-[12px] text-gray-500 mt-2">All stock is healthy</Text>
+      </View>
+    )
+  }
+
   return (
     <View className="bg-white rounded-2xl border border-gray-100 px-4">
       {items.map((item, i) => (
-        <View key={item.id} className={i !== items.length - 1 ? 'border-b border-gray-100' : ''}>
+        <View key={item._id} className={i !== items.length - 1 ? 'border-b border-gray-100' : ''}>
           <LowStockRow item={item} />
         </View>
       ))}

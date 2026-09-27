@@ -1,11 +1,19 @@
+// components/dasboard/RangeFilter.tsx
 import React from 'react'
 import { View, Text, TouchableOpacity } from 'react-native'
-import { RANGES, type RangeKey } from '../constants/dasboard'
+
+export type RangeKey = 'today' | 'month' | 'year' | 'all'
 
 type Props = {
   value: RangeKey
   onChange: (key: RangeKey) => void
 }
+
+const RANGES: { key: RangeKey; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'month', label: 'Month' },
+  { key: 'all', label: 'All' },
+]
 
 export function RangeFilter({ value, onChange }: Props): React.JSX.Element {
   return (
