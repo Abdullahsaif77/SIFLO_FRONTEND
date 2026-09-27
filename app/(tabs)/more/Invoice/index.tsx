@@ -38,12 +38,7 @@ import { useGetSupplierLedgerQuery } from '../../../../store/api/supplierLedgerA
 import * as SecureStore from 'expo-secure-store'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as FileSystem from 'expo-file-system/legacy'
-
-// ================================================================
-// BACKEND BASE
-// ================================================================
-const API_BASE = 'http://192.168.100.10:3300/api'
-const SAF_DIR_KEY = 'downloads-dir-uri'
+import { API_BASE, SAF_DIR_KEY } from '../../../../store/config'
 
 // ================================================================
 // LIGHT THEME

@@ -175,14 +175,6 @@ const SECTIONS: Section[] = [
         color: '#0EA5E9',
         route: '/more/backup',
       },
-      {
-        key: 'export-data',
-        label: 'Export Data',
-        description: 'Export sales, purchases, and products to CSV/Excel',
-        icon: 'download-outline',
-        color: '#14B8A6',
-        route: '/more/export',
-      },
     ],
   },
   {
