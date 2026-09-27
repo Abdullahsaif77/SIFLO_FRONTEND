@@ -21,11 +21,19 @@ import {
   useGetPurchaseInvoiceQuery,
   useGetSaleRefundReceiptQuery,
   useGetPurchaseRefundReceiptQuery,
+  useGetCustomerPaymentReceiptQuery,
+  useGetSupplierPaymentReceiptQuery,
 } from '../../../../store/api/receiptApi'
 import { useGetSalesQuery } from '../../../../store/api/saleApi'
 import { useGetPurchasesQuery } from '../../../../store/api/purchaseApi'
 import { useGetSaleReturnsQuery } from '../../../../store/api/saleReturnApi'
 import { useGetPurchaseReturnsQuery } from '../../../../store/api/purchaseReturnApi'
+
+import { useGetCustomersQuery } from '../../../../store/api/customerApi'
+import { useGetSuppliersQuery } from '../../../../store/api/SuppliersApi'
+
+import { useGetCustomerLedgerQuery } from '../../../../store/api/customerLedgerApi'
+import { useGetSupplierLedgerQuery } from '../../../../store/api/supplierLedgerApi'
 
 import * as SecureStore from 'expo-secure-store'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -74,12 +82,20 @@ const DOC_COLORS = {
   purchaseInvoice: '#4F46E5',
   saleRefund: '#EA580C',
   purchaseRefund: '#7C3AED',
+  customerLedger: '#0891B2',
+  supplierLedger: '#7C3AED',
 }
 
 // ================================================================
 // TYPES
 // ================================================================
-type DocType = 'saleInvoice' | 'purchaseInvoice' | 'saleRefund' | 'purchaseRefund'
+type DocType =
+  | 'saleInvoice'
+  | 'purchaseInvoice'
+  | 'saleRefund'
+  | 'purchaseRefund'
+  | 'customerLedger'
+  | 'supplierLedger'
 
 type DocMeta = {
   key: DocType
@@ -118,6 +134,20 @@ const DOCS: DocMeta[] = [
     icon: 'return-up-back-outline',
     color: DOC_COLORS.purchaseRefund,
   },
+  {
+    key: 'customerLedger',
+    label: 'Customer Receipt',
+    short: 'Customer',
+    icon: 'person-add-outline',
+    color: DOC_COLORS.customerLedger,
+  },
+  {
+    key: 'supplierLedger',
+    label: 'Supplier Receipt',
+    short: 'Supplier',
+    icon: 'business-outline',
+    color: DOC_COLORS.supplierLedger,
+  },
 ]
 
 const PDF_CAPABLE: Record<DocType, boolean> = {
@@ -125,6 +155,8 @@ const PDF_CAPABLE: Record<DocType, boolean> = {
   purchaseInvoice: true,
   saleRefund: false,
   purchaseRefund: false,
+  customerLedger: true,
+  supplierLedger: true,
 }
 
 // ================================================================
@@ -177,19 +209,16 @@ function isPdfBuffer(buffer: ArrayBuffer): boolean {
   )
 }
 
+function ledgerAmount(entry: any): number {
+  if (typeof entry?.amount === 'number') return entry.amount
+  if (typeof entry?.debit === 'number' && entry.debit > 0) return entry.debit
+  if (typeof entry?.credit === 'number' && entry.credit > 0) return entry.credit
+  return 0
+}
+
 // ================================================================
-// ANIMATIONS — no useRef, no useEffect-driven setState
+// ANIMATIONS
 // ================================================================
-/**
- * Creates two Animated.Values once, kicks off the entry animation
- * on first render, and returns the style object.
- *
- * Uses `useState` with a lazy initializer so the values are created
- * exactly once. The animation is started synchronously inside the
- * initializer — this is not a state update, it's a fire-and-forget
- * imperative call on an Animated node, so it doesn't trigger the
- * "setState in effect" lint rule.
- */
 function useSlideUp(delay = 0) {
   const [animated] = useState(() => {
     const opacity = new Animated.Value(0)
@@ -321,7 +350,7 @@ function DocRow({ item, color, onPress }: { item: any; color: string; onPress: (
                     ? T.successSoft
                     : item.status === 'partial'
                       ? T.warningSoft
-                      : item.status === 'cancelled'
+                      : item.status === 'cancelled' || item.status === 'reversal'
                         ? T.dangerSoft
                         : T.surfaceAlt,
               }}
@@ -335,7 +364,7 @@ function DocRow({ item, color, onPress }: { item: any; color: string; onPress: (
                       ? T.success
                       : item.status === 'partial'
                         ? T.warning
-                        : item.status === 'cancelled'
+                        : item.status === 'cancelled' || item.status === 'reversal'
                           ? T.danger
                           : T.textMuted,
                   textTransform: 'uppercase',
@@ -449,6 +478,132 @@ function SectionLabel({ text, color }: { text: string; color: string }) {
         {text}
       </Text>
     </View>
+  )
+}
+
+// ================================================================
+// REVERSAL BADGE
+// ================================================================
+function ReversalBadge() {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: T.warningSoft,
+        borderWidth: 1,
+        borderColor: T.amberBorder ?? '#FDE68A',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 10,
+        marginBottom: 4,
+      }}
+    >
+      <Ionicons name="arrow-undo-outline" size={14} color={T.warning} />
+      <Text
+        style={{
+          fontSize: 10.5,
+          fontWeight: '800',
+          color: T.warning,
+          textTransform: 'uppercase',
+          letterSpacing: 0.6,
+        }}
+      >
+        Undo Payment
+      </Text>
+    </View>
+  )
+}
+
+// ================================================================
+// PAYMENT PICKER
+// ================================================================
+function PaymentPicker({
+  label,
+  items,
+  selectedId,
+  onSelect,
+  color,
+}: {
+  label: string
+  items: { _id: string; name: string; sub?: string }[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+  color: string
+}) {
+  if (items.length === 0) {
+    return (
+      <View
+        style={{
+          backgroundColor: T.surface,
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: T.border,
+          padding: 14,
+        }}
+      >
+        <Text style={{ fontSize: 12, color: T.textMuted, textAlign: 'center' }}>
+          No {label.toLowerCase()}s yet
+        </Text>
+      </View>
+    )
+  }
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8, paddingRight: 20 }}
+    >
+      {items.map((it) => {
+        const active = selectedId === it._id
+        return (
+          <TouchableOpacity
+            key={it._id}
+            onPress={() => onSelect(it._id)}
+            activeOpacity={0.8}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: 14,
+              backgroundColor: active ? color : T.surface,
+              borderWidth: 1,
+              borderColor: active ? color : T.border,
+              minWidth: 140,
+              shadowColor: active ? color : 'transparent',
+              shadowOpacity: active ? 0.25 : 0,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: active ? 2 : 0,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                color: active ? '#FFF' : T.text,
+              }}
+              numberOfLines={1}
+            >
+              {it.name}
+            </Text>
+            {it.sub ? (
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  marginTop: 2,
+                  color: active ? 'rgba(255,255,255,0.8)' : T.textMuted,
+                }}
+                numberOfLines={1}
+              >
+                {it.sub}
+              </Text>
+            ) : null}
+          </TouchableOpacity>
+        )
+      })}
+    </ScrollView>
   )
 }
 
@@ -635,6 +790,459 @@ function PurchaseRefundView({ data, color }: { data: any; color: string }) {
   )
 }
 
+// ---- CUSTOMER PAYMENT RECEIPT ----
+function CustomerPaymentReceiptView({ data, color }: { data: any; color: string }) {
+  const business = data?.business || {}
+
+  // Backend envelope: { business, ledger }
+  const entry = data?.ledger || data?.entry || data?.receipt || data?.ledgerEntry || data || {}
+
+  // Customer is populated on the ledger entry as an object
+  const customer = entry?.customer || {}
+
+  const amount = ledgerAmount(entry)
+  const method = entry.paymentMethod || entry.method
+  const ref = entry.reference || entry.paymentNumber
+  const date = entry.transactionDate || entry.paymentDate || entry.createdAt
+
+  const customerName = customer?.name || entry.partyName || entry.customerName || '—'
+  const customerPhone = customer?.phone || entry.customerPhone || '—'
+  const customerEmail = customer?.email
+
+  // Detect a reversal (adjustment entry that undoes a payment)
+  const isReversal =
+    entry?.isReversal === true || (entry?.type === 'adjustment' && entry?.referenceId)
+
+  return (
+    <>
+      {isReversal ? <ReversalBadge /> : null}
+
+      <SectionLabel text="Business" color={color} />
+      <InfoRow label="Name" value={business.name} />
+      <InfoRow label="Phone" value={business.phone} />
+      <InfoRow label="Address" value={business.address} />
+
+      <SectionLabel text="Customer" color={color} />
+      <InfoRow label="Name" value={customerName} />
+      <InfoRow label="Phone" value={customerPhone} />
+      {customerEmail ? <InfoRow label="Email" value={customerEmail} /> : null}
+
+      <SectionLabel text="Payment" color={color} />
+      <InfoRow label="Receipt #" value={ref} />
+      <InfoRow label="Date" value={`${formatDate(date)} · ${formatTime(date)}`} />
+      {method ? <InfoRow label="Method" value={method} /> : null}
+
+      <SectionLabel text="Amount" color={color} />
+      <InfoRow label="Paid" value={formatPKR(amount)} />
+      <InfoRow label="Balance Before" value={formatPKR(entry.balanceBefore || 0)} />
+      <InfoRow label="Balance After" value={formatPKR(entry.balanceAfter || 0)} />
+      {entry.description ? <InfoRow label="Notes" value={entry.description} /> : null}
+    </>
+  )
+}
+
+// ---- SUPPLIER PAYMENT RECEIPT ----
+function SupplierPaymentReceiptView({ data, color }: { data: any; color: string }) {
+  const business = data?.business || {}
+
+  const entry = data?.ledger || data?.entry || data?.receipt || data?.ledgerEntry || data || {}
+
+  const supplier = entry?.supplier || {}
+
+  const amount = ledgerAmount(entry)
+  const method = entry.paymentMethod || entry.method
+  const ref = entry.reference || entry.paymentNumber
+  const date = entry.transactionDate || entry.paymentDate || entry.createdAt
+
+  const supplierName = supplier?.name || entry.partyName || entry.supplierName || '—'
+  const supplierPhone = supplier?.phone || entry.supplierPhone || '—'
+  const supplierCompany = supplier?.company || entry.company
+
+  const isReversal =
+    entry?.isReversal === true || (entry?.type === 'adjustment' && entry?.referenceId)
+
+  return (
+    <>
+      {isReversal ? <ReversalBadge /> : null}
+
+      <SectionLabel text="Business" color={color} />
+      <InfoRow label="Name" value={business.name} />
+      <InfoRow label="Phone" value={business.phone} />
+      <InfoRow label="Address" value={business.address} />
+
+      <SectionLabel text="Supplier" color={color} />
+      <InfoRow label="Name" value={supplierName} />
+      <InfoRow label="Phone" value={supplierPhone} />
+      {supplierCompany ? <InfoRow label="Company" value={supplierCompany} /> : null}
+
+      <SectionLabel text="Payment" color={color} />
+      <InfoRow label="Receipt #" value={ref} />
+      <InfoRow label="Date" value={`${formatDate(date)} · ${formatTime(date)}`} />
+      {method ? <InfoRow label="Method" value={method} /> : null}
+
+      <SectionLabel text="Amount" color={color} />
+      <InfoRow label="Paid" value={formatPKR(amount)} />
+      <InfoRow label="Balance Before" value={formatPKR(entry.balanceBefore || 0)} />
+      <InfoRow label="Balance After" value={formatPKR(entry.balanceAfter || 0)} />
+      {entry.description ? <InfoRow label="Notes" value={entry.description} /> : null}
+    </>
+  )
+}
+
+// ================================================================
+// CUSTOMER RECEIPT LIST
+// ================================================================
+function CustomerReceiptList({
+  color,
+  search,
+  onPreview,
+}: {
+  color: string
+  search: string
+  onPreview: (id: string) => void
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const { data: customersData, isLoading: loadingCustomers } = useGetCustomersQuery({
+    limit: 200,
+  })
+  const customers: any[] = customersData?.customers || []
+
+  const { data: ledgerData, isLoading: loadingLedger } = useGetCustomerLedgerQuery(
+    { customerId: selectedId!, page: 1, limit: 200 },
+    { skip: !selectedId }
+  )
+
+  const paymentEntries = useMemo(() => {
+    const entries = ledgerData?.entries || []
+    return entries.filter(
+      (e: any) => e.type === 'payment' || (e.type === 'adjustment' && e.referenceId)
+    )
+  }, [ledgerData])
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return paymentEntries
+    const q = search.toLowerCase()
+    return paymentEntries.filter(
+      (e: any) =>
+        (e.reference || '').toLowerCase().includes(q) ||
+        (e.description || '').toLowerCase().includes(q)
+    )
+  }, [paymentEntries, search])
+
+  const pickerItems = useMemo(
+    () =>
+      customers.map((c: any) => ({
+        _id: c._id,
+        name: c.name || 'Unnamed',
+        sub: c.phone || c.email,
+      })),
+    [customers]
+  )
+
+  const handleRowPress = (item: any) => {
+    onPreview(item._id)
+  }
+
+  return (
+    <>
+      <View style={{ paddingHorizontal: 20, marginBottom: 14 }}>
+        <Text
+          style={{
+            fontSize: 10,
+            fontWeight: '800',
+            color: T.textMuted,
+            textTransform: 'uppercase',
+            letterSpacing: 0.8,
+            marginBottom: 8,
+          }}
+        >
+          Select Customer
+        </Text>
+        {loadingCustomers ? (
+          <ActivityIndicator color={color} />
+        ) : (
+          <PaymentPicker
+            label="Customer"
+            items={pickerItems}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            color={color}
+          />
+        )}
+      </View>
+
+      {!selectedId ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+          <View
+            style={{
+              backgroundColor: T.surface,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: T.border,
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 28,
+                backgroundColor: `${color}15`,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <Ionicons name="person-add-outline" size={24} color={color} />
+            </View>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: T.text }}>
+              Pick a customer above
+            </Text>
+            <Text
+              style={{
+                fontSize: 12.5,
+                color: T.textSoft,
+                marginTop: 6,
+                textAlign: 'center',
+                lineHeight: 18,
+              }}
+            >
+              Their payment receipts will appear here.
+            </Text>
+          </View>
+        </View>
+      ) : loadingLedger ? (
+        <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={color} />
+        </View>
+      ) : filtered.length === 0 ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+          <View
+            style={{
+              backgroundColor: T.surface,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: T.border,
+              alignItems: 'center',
+            }}
+          >
+            <Ionicons name="file-tray-outline" size={28} color={T.textMuted} />
+            <Text style={{ fontSize: 13, color: T.textMuted, marginTop: 8 }}>
+              No payment receipts
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={(item: any) => item._id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+          renderItem={({ item }: any) => {
+            const reversal = item.type === 'adjustment' && item.referenceId
+            const amount = ledgerAmount(item)
+            const ref = item.reference || item._id.slice(-8).toUpperCase()
+            const date = item.transactionDate || item.createdAt
+            return (
+              <DocRow
+                color={color}
+                onPress={() => handleRowPress(item)}
+                item={{
+                  _id: item._id,
+                  title: ref,
+                  subtitle: reversal ? 'Undo Payment' : 'Payment received',
+                  amount,
+                  status: reversal ? 'reversal' : 'completed',
+                  date,
+                }}
+              />
+            )
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+// ================================================================
+// SUPPLIER RECEIPT LIST
+// ================================================================
+function SupplierReceiptList({
+  color,
+  search,
+  onPreview,
+}: {
+  color: string
+  search: string
+  onPreview: (id: string) => void
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const { data: suppliersData, isLoading: loadingSuppliers } = useGetSuppliersQuery({
+    limit: 200,
+  })
+  const suppliers: any[] = suppliersData?.suppliers || []
+
+  const { data: ledgerData, isLoading: loadingLedger } = useGetSupplierLedgerQuery(
+    { supplierId: selectedId!, page: 1, limit: 200 },
+    { skip: !selectedId }
+  )
+
+  const paymentEntries = useMemo(() => {
+    const entries = ledgerData?.entries || []
+    return entries.filter(
+      (e: any) => e.type === 'payment' || (e.type === 'adjustment' && e.referenceId)
+    )
+  }, [ledgerData])
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return paymentEntries
+    const q = search.toLowerCase()
+    return paymentEntries.filter(
+      (e: any) =>
+        (e.reference || '').toLowerCase().includes(q) ||
+        (e.description || '').toLowerCase().includes(q)
+    )
+  }, [paymentEntries, search])
+
+  const pickerItems = useMemo(
+    () =>
+      suppliers.map((s: any) => ({
+        _id: s._id,
+        name: s.name || 'Unnamed',
+        sub: s.company || s.phone || s.email,
+      })),
+    [suppliers]
+  )
+
+  const handleRowPress = (item: any) => {
+    onPreview(item._id)
+  }
+
+  return (
+    <>
+      <View style={{ paddingHorizontal: 20, marginBottom: 14 }}>
+        <Text
+          style={{
+            fontSize: 10,
+            fontWeight: '800',
+            color: T.textMuted,
+            textTransform: 'uppercase',
+            letterSpacing: 0.8,
+            marginBottom: 8,
+          }}
+        >
+          Select Supplier
+        </Text>
+        {loadingSuppliers ? (
+          <ActivityIndicator color={color} />
+        ) : (
+          <PaymentPicker
+            label="Supplier"
+            items={pickerItems}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            color={color}
+          />
+        )}
+      </View>
+
+      {!selectedId ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+          <View
+            style={{
+              backgroundColor: T.surface,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: T.border,
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 28,
+                backgroundColor: `${color}15`,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <Ionicons name="business-outline" size={24} color={color} />
+            </View>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: T.text }}>
+              Pick a supplier above
+            </Text>
+            <Text
+              style={{
+                fontSize: 12.5,
+                color: T.textSoft,
+                marginTop: 6,
+                textAlign: 'center',
+                lineHeight: 18,
+              }}
+            >
+              Their payment receipts will appear here.
+            </Text>
+          </View>
+        </View>
+      ) : loadingLedger ? (
+        <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={color} />
+        </View>
+      ) : filtered.length === 0 ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+          <View
+            style={{
+              backgroundColor: T.surface,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: T.border,
+              alignItems: 'center',
+            }}
+          >
+            <Ionicons name="file-tray-outline" size={28} color={T.textMuted} />
+            <Text style={{ fontSize: 13, color: T.textMuted, marginTop: 8 }}>
+              No payment receipts
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={(item: any) => item._id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+          renderItem={({ item }: any) => {
+            const reversal = item.type === 'adjustment' && item.referenceId
+            const amount = ledgerAmount(item)
+            const ref = item.reference || item._id.slice(-8).toUpperCase()
+            const date = item.transactionDate || item.createdAt
+            return (
+              <DocRow
+                color={color}
+                onPress={() => handleRowPress(item)}
+                item={{
+                  _id: item._id,
+                  title: ref,
+                  subtitle: reversal ? 'Undo Payment' : 'Payment made',
+                  amount,
+                  status: reversal ? 'reversal' : 'completed',
+                  date,
+                }}
+              />
+            )
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 // ================================================================
 // MAIN SCREEN
 // ================================================================
@@ -723,6 +1331,12 @@ export default function ReceiptsScreen() {
   const purchaseRefundQ = useGetPurchaseRefundReceiptQuery(previewId!, {
     skip: skipPreview || activeType !== 'purchaseRefund',
   })
+  const customerLedgerQ = useGetCustomerPaymentReceiptQuery(previewId!, {
+    skip: skipPreview || activeType !== 'customerLedger',
+  })
+  const supplierLedgerQ = useGetSupplierPaymentReceiptQuery(previewId!, {
+    skip: skipPreview || activeType !== 'supplierLedger',
+  })
 
   const previewQ = useMemo(() => {
     switch (activeType) {
@@ -734,8 +1348,20 @@ export default function ReceiptsScreen() {
         return saleRefundQ
       case 'purchaseRefund':
         return purchaseRefundQ
+      case 'customerLedger':
+        return customerLedgerQ
+      case 'supplierLedger':
+        return supplierLedgerQ
     }
-  }, [activeType, saleInvoiceQ, purchaseInvoiceQ, saleRefundQ, purchaseRefundQ])
+  }, [
+    activeType,
+    saleInvoiceQ,
+    purchaseInvoiceQ,
+    saleRefundQ,
+    purchaseRefundQ,
+    customerLedgerQ,
+    supplierLedgerQ,
+  ])
 
   const previewData = previewQ.data
   const previewLoading = previewQ.isLoading
@@ -764,6 +1390,16 @@ export default function ReceiptsScreen() {
         return {
           url: `${API_BASE}/purchase-refund/${previewId}?format=pdf`,
           fileName: `purchase-refund-${previewId}.pdf`,
+        }
+      case 'customerLedger':
+        return {
+          url: `${API_BASE}/customer-payment/${previewId}?format=pdf`,
+          fileName: `customer-payment-${previewId}.pdf`,
+        }
+      case 'supplierLedger':
+        return {
+          url: `${API_BASE}/supplier-payment/${previewId}?format=pdf`,
+          fileName: `supplier-payment-${previewId}.pdf`,
         }
       default:
         return null
@@ -878,7 +1514,9 @@ export default function ReceiptsScreen() {
   const pdfButtonLabel = canDownloadPdf
     ? activeType === 'saleInvoice' || activeType === 'purchaseInvoice'
       ? 'Download Invoice PDF'
-      : 'Download Receipt PDF'
+      : activeType === 'customerLedger' || activeType === 'supplierLedger'
+        ? 'Download Payment Receipt'
+        : 'Download Receipt PDF'
     : 'PDF not available yet'
 
   const animHeader = useSlideUp(0)
@@ -1069,6 +1707,12 @@ export default function ReceiptsScreen() {
                 {activeType === 'purchaseRefund' && (
                   <PurchaseRefundView data={previewData} color={meta.color} />
                 )}
+                {activeType === 'customerLedger' && (
+                  <CustomerPaymentReceiptView data={previewData} color={meta.color} />
+                )}
+                {activeType === 'supplierLedger' && (
+                  <SupplierPaymentReceiptView data={previewData} color={meta.color} />
+                )}
 
                 <TouchableOpacity
                   onPress={handleGeneratePdf}
@@ -1115,45 +1759,102 @@ export default function ReceiptsScreen() {
       ) : (
         /* LIST MODE */
         <Animated.View style={[animList, { flex: 1 }]}>
-          <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14 }}>
-            <SearchBar
-              value={search}
-              onChange={setSearch}
-              placeholder={`Search ${meta.label.toLowerCase()}s…`}
-            />
-          </View>
+          {activeType !== 'customerLedger' && activeType !== 'supplierLedger' && (
+            <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14 }}>
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+                placeholder={`Search ${meta.label.toLowerCase()}s…`}
+              />
+            </View>
+          )}
 
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: 20,
-              paddingBottom: 12,
-            }}
-          >
-            <Text
+          {(activeType === 'customerLedger' || activeType === 'supplierLedger') && (
+            <View
               style={{
-                fontSize: 11,
-                fontWeight: '800',
-                color: T.textMuted,
-                textTransform: 'uppercase',
-                letterSpacing: 0.8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 20,
+                paddingTop: 18,
+                paddingBottom: 12,
               }}
             >
-              {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
-            </Text>
-            <TouchableOpacity
-              onPress={listRefetch}
-              activeOpacity={0.75}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-            >
-              <Ionicons name="refresh-outline" size={13} color={meta.color} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: meta.color }}>Refresh</Text>
-            </TouchableOpacity>
-          </View>
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color: T.textMuted,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.8,
+                }}
+              >
+                Payment Receipts
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: `${meta.color}15`,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 8,
+                }}
+              >
+                <Ionicons name="document-text-outline" size={11} color={meta.color} />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: meta.color }}>Receipts</Text>
+              </View>
+            </View>
+          )}
 
-          {listLoading ? (
+          {activeType !== 'customerLedger' && activeType !== 'supplierLedger' && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 20,
+                paddingBottom: 12,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color: T.textMuted,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.8,
+                }}
+              >
+                {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
+              </Text>
+              <TouchableOpacity
+                onPress={listRefetch}
+                activeOpacity={0.75}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <Ionicons name="refresh-outline" size={13} color={meta.color} />
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: meta.color }}>
+                  Refresh
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {activeType === 'customerLedger' ? (
+            <CustomerReceiptList
+              color={meta.color}
+              search={search}
+              onPreview={(id) => setPreviewId(id)}
+            />
+          ) : activeType === 'supplierLedger' ? (
+            <SupplierReceiptList
+              color={meta.color}
+              search={search}
+              onPreview={(id) => setPreviewId(id)}
+            />
+          ) : listLoading ? (
             <View style={{ paddingVertical: 60, alignItems: 'center' }}>
               <ActivityIndicator size="large" color={meta.color} />
             </View>

@@ -9,6 +9,16 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         method: 'GET',
         params,
       }),
+      providesTags: (result: any) =>
+        result?.suppliers
+          ? [
+              ...result.suppliers.map((s: any) => ({
+                type: 'Supplier' as const,
+                id: String(s._id),
+              })),
+              { type: 'Supplier' as const, id: 'LIST' },
+            ]
+          : [{ type: 'Supplier' as const, id: 'LIST' }],
     }),
 
     // GET /supplier/search?q=...
@@ -18,6 +28,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         method: 'GET',
         params: { q },
       }),
+      providesTags: [{ type: 'Supplier' as const, id: 'LIST' }],
     }),
 
     // GET /get-supplier/:id
@@ -26,6 +37,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         url: `/get-supplier/${id}`,
         method: 'GET',
       }),
+      providesTags: (_res, _err, id) => [{ type: 'Supplier' as const, id: String(id) }],
     }),
 
     // POST /create-supplier
@@ -35,6 +47,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
+      invalidatesTags: [{ type: 'Supplier' as const, id: 'LIST' }],
     }),
 
     // PUT /update-supplier/:id
@@ -44,6 +57,10 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
+      invalidatesTags: (_res, _err, arg: { id: string }) => [
+        { type: 'Supplier' as const, id: String(arg.id) },
+        { type: 'Supplier' as const, id: 'LIST' },
+      ],
     }),
 
     // PATCH /deactivate-supplier/:id/deactivate
@@ -52,6 +69,10 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         url: `/deactivate-supplier/${id}/deactivate`,
         method: 'PATCH',
       }),
+      invalidatesTags: (_res, _err, id: string) => [
+        { type: 'Supplier' as const, id: String(id) },
+        { type: 'Supplier' as const, id: 'LIST' },
+      ],
     }),
 
     // PATCH /activate-supplier/:id/activate
@@ -60,6 +81,10 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         url: `/activate-supplier/${id}/activate`,
         method: 'PATCH',
       }),
+      invalidatesTags: (_res, _err, id: string) => [
+        { type: 'Supplier' as const, id: String(id) },
+        { type: 'Supplier' as const, id: 'LIST' },
+      ],
     }),
 
     // DELETE /delete-supplier/:id
@@ -68,6 +93,7 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         url: `/delete-supplier/${id}`,
         method: 'DELETE',
       }),
+      invalidatesTags: [{ type: 'Supplier' as const, id: 'LIST' }],
     }),
 
     // POST /supplier/payment
@@ -77,46 +103,58 @@ export const SuppliersApi = apiSlice.injectEndpoints({
         method: 'POST',
         body: data,
       }),
+      invalidatesTags: (_res, _err, arg: { supplierId: string }) => [
+        { type: 'Supplier' as const, id: String(arg.supplierId) },
+        { type: 'Supplier' as const, id: 'LIST' },
+        { type: 'SupplierLedger' as const, id: String(arg.supplierId) },
+        { type: 'SupplierLedgerSummary' as const, id: String(arg.supplierId) },
+        { type: 'SupplierOutstanding' as const, id: String(arg.supplierId) },
+        { type: 'SupplierPayments' as const, id: String(arg.supplierId) },
+        { type: 'SupplierBalanceHistory' as const, id: String(arg.supplierId) },
+      ],
     }),
 
     // POST /payment/:paymentId/undo
     undoSupplierPayment: build.mutation({
-      query: (paymentId) => ({
-        url: `/suppliers/payment/${paymentId}/undo`,
+      query: ({ paymentId }: { paymentId: string; supplierId?: string }) => ({
+        url: `/payment/${paymentId}/undo`,
         method: 'POST',
       }),
+      invalidatesTags: (_res, _err, arg: { paymentId: string; supplierId?: string }) => {
+        const tags: any[] = [{ type: 'Supplier' as const, id: 'LIST' }]
+        if (arg.supplierId) {
+          tags.push(
+            { type: 'Supplier' as const, id: String(arg.supplierId) },
+            { type: 'SupplierLedger' as const, id: String(arg.supplierId) },
+            { type: 'SupplierLedgerSummary' as const, id: String(arg.supplierId) },
+            { type: 'SupplierOutstanding' as const, id: String(arg.supplierId) },
+            { type: 'SupplierPayments' as const, id: String(arg.supplierId) },
+            { type: 'SupplierBalanceHistory' as const, id: String(arg.supplierId) }
+          )
+        }
+        return tags
+      },
     }),
 
     // GET /:supplierId/payments
     getSupplierPaymentHistory: build.query({
-      query: (supplierId) => ({
-        url: `/suppliers/${supplierId}/payments`,
+      query: ({
+        supplierId,
+        ...params
+      }: {
+        supplierId: string
+        from?: string
+        to?: string
+        page?: number
+        limit?: number
+      }) => ({
+        url: `/${supplierId}/payments`,
         method: 'GET',
+        params,
       }),
-    }),
-
-    // GET /:supplierId/purchases
-    getPurchaseHistory: build.query({
-      query: (supplierId) => ({
-        url: `/suppliers/${supplierId}/purchases`,
-        method: 'GET',
-      }),
-    }),
-
-    // GET /:supplierId/returns
-    getReturns: build.query({
-      query: (supplierId) => ({
-        url: `/suppliers/${supplierId}/returns`,
-        method: 'GET',
-      }),
-    }),
-
-    // GET /:supplierId/balance
-    getOutstandingBalance: build.query({
-      query: (supplierId) => ({
-        url: `/suppliers/${supplierId}/balance`,
-        method: 'GET',
-      }),
+      providesTags: (_res, _err, arg: { supplierId: string }) => [
+        { type: 'SupplierPayments' as const, id: String(arg.supplierId) },
+      ],
     }),
   }),
 })
@@ -133,7 +171,4 @@ export const {
   useSupplierPaymentsMutation,
   useUndoSupplierPaymentMutation,
   useGetSupplierPaymentHistoryQuery,
-  useGetPurchaseHistoryQuery,
-  useGetReturnsQuery,
-  useGetOutstandingBalanceQuery,
 } = SuppliersApi
