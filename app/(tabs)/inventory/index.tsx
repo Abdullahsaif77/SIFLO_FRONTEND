@@ -39,11 +39,9 @@ const ADJUST_REASONS = [
 ]
 
 function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
+  return `Rs ${Number(amount || 0).toLocaleString('en-PK', {
     maximumFractionDigits: 2,
-  }).format(amount)
+  })}`
 }
 
 function formatDate(iso?: string): string {
@@ -307,7 +305,10 @@ function HistoryRow({
   productName: string
 }): React.JSX.Element {
   const isPositive = movement.type === 'purchase' || movement.type === 'return'
+  const isNegative = movement.type === 'sale' || movement.type === 'damage'
   const isAdjustment = movement.type === 'adjustment'
+  const delta = movement.newStock - movement.previousStock
+  const isIncrease = isPositive || (!isNegative && !isAdjustment && delta > 0)
   const performer = performedByName(movement.performedBy)
 
   return (
@@ -327,10 +328,10 @@ function HistoryRow({
         </Text>
         <Text
           className={`text-[13px] font-bold ${
-            isAdjustment ? 'text-blue-600' : isPositive ? 'text-emerald-600' : 'text-rose-600'
+            isAdjustment ? 'text-blue-600' : isIncrease ? 'text-emerald-600' : 'text-rose-600'
           }`}
         >
-          {isAdjustment ? '±' : isPositive ? '+' : '−'}
+          {isAdjustment ? '±' : isIncrease ? '+' : '−'}
           {movement.quantity}
         </Text>
       </View>
@@ -605,17 +606,27 @@ export default function InventoryScreen(): React.JSX.Element {
     isLoading,
     isError,
     isFetching,
-    refetch,
+    refetch: refetchInventory,
     error,
   } = useGetInventoryQuery({
     search: query.trim() || undefined,
     status: statusFilter === 'all' ? undefined : (statusFilter as StockStatus),
   })
 
-  const { data: lowStockData, isLoading: isLoadingLowStock } = useGetLowStockQuery()
-  const { data: outOfStockData, isLoading: isLoadingOutOfStock } = useGetOutOfStockQuery()
-  const { data: totalQuantityData } = useGetTotalQuantityQuery()
-  const { data: valuationData } = useGetInventoryValuationQuery()
+  const {
+    data: lowStockData,
+    isLoading: isLoadingLowStock,
+    refetch: refetchLowStock,
+  } = useGetLowStockQuery()
+
+  const {
+    data: outOfStockData,
+    isLoading: isLoadingOutOfStock,
+    refetch: refetchOutOfStock,
+  } = useGetOutOfStockQuery()
+
+  const { data: totalQuantityData, refetch: refetchTotalQuantity } = useGetTotalQuantityQuery()
+  const { data: valuationData, refetch: refetchValuation } = useGetInventoryValuationQuery()
 
   const {
     data: historyData,
@@ -638,6 +649,17 @@ export default function InventoryScreen(): React.JSX.Element {
   const totalQuantity = totalQuantityData?.totalQuantity ?? 0
   const totalValue = valuationData?.totalValue ?? 0
   const movements = historyData?.movements ?? []
+
+  // ---- Refresh everything at once ----
+  const refreshAll = async (): Promise<void> => {
+    await Promise.all([
+      refetchInventory(),
+      refetchLowStock(),
+      refetchOutOfStock(),
+      refetchTotalQuantity(),
+      refetchValuation(),
+    ])
+  }
 
   const stats = useMemo(() => {
     const retailValue = items.reduce((s, i) => s + i.currentStock * i.product.sellingPrice, 0)
@@ -667,11 +689,6 @@ export default function InventoryScreen(): React.JSX.Element {
       .sort((a, b) => b.value - a.value)
   }, [items])
 
-  const productNameFor = (productId: string): string => {
-    const inv = items.find((i) => i.product._id === productId)
-    return inv?.product.name ?? 'Product'
-  }
-
   const handleAdjust = async (payload: {
     productId: string
     newStock: number
@@ -684,6 +701,7 @@ export default function InventoryScreen(): React.JSX.Element {
         reason: payload.reason,
       }).unwrap()
       setMode('overview')
+      await refreshAll()
       if (historyProduct?.product._id === payload.productId) {
         refetchHistory()
       }
@@ -825,6 +843,12 @@ export default function InventoryScreen(): React.JSX.Element {
             data={alertItems}
             keyExtractor={(item) => item._id}
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={isLoadingLowStock || isLoadingOutOfStock}
+                onRefresh={refreshAll}
+              />
+            }
             renderItem={({ item }) => (
               <InventoryRow
                 item={item}
@@ -890,7 +914,7 @@ export default function InventoryScreen(): React.JSX.Element {
         ) : (
           <ScrollView
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-            refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refetch} />}
+            refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refreshAll} />}
           >
             <View className="bg-emerald-500 rounded-2xl p-5 mb-4 overflow-hidden">
               <View className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-emerald-400 opacity-40" />
@@ -1005,13 +1029,13 @@ export default function InventoryScreen(): React.JSX.Element {
       {isLoading ? (
         <LoadingState label="Loading inventory…" />
       ) : isError ? (
-        <ErrorState label={extractErrorMessage(error)} onRetry={refetch} />
+        <ErrorState label={extractErrorMessage(error)} onRetry={refetchInventory} />
       ) : (
         <FlatList<InventoryItem>
           data={items}
           keyExtractor={(item) => item._id}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-          refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refetch} />}
+          refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refreshAll} />}
           ListHeaderComponent={
             <View className="pt-4">
               <View className="flex-row flex-wrap justify-between">

@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
+import { router } from 'expo-router'
 
 import {
   useGetSuppliersQuery,
@@ -1093,23 +1094,6 @@ export default function SuppliersScreen() {
               </View>
             ) : null}
 
-            <View className="flex-row gap-3 mb-4">
-              <TouchableOpacity
-                className="flex-1 flex-row items-center justify-center bg-white h-12 rounded-xl gap-2 border border-gray-200"
-                onPress={() => Alert.alert('Purchases', 'Coming soon')}
-              >
-                <Ionicons name="bag-add-outline" size={16} color="#F59E0B" />
-                <Text className="text-gray-800 text-[13px] font-semibold">Purchases</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                className="flex-1 flex-row items-center justify-center bg-white h-12 rounded-xl gap-2 border border-gray-200"
-                onPress={() => Alert.alert('Returns', 'Coming soon')}
-              >
-                <Ionicons name="return-down-back-outline" size={16} color="#3B82F6" />
-                <Text className="text-gray-800 text-[13px] font-semibold">Returns</Text>
-              </TouchableOpacity>
-            </View>
-
             {selectedSupplier.currentBalance > 0 && !isInactive && (
               <TouchableOpacity
                 className="flex-row items-center justify-center bg-teal-500 h-14 rounded-[14px] gap-2 mt-2"
@@ -1217,16 +1201,30 @@ export default function SuppliersScreen() {
           </TouchableOpacity>
         </View>
 
-        <View className="flex-row gap-3 mb-3">
-          <View className="flex-1 bg-amber-50 rounded-2xl p-3 border border-amber-100">
-            <Text className="text-[10px] font-medium text-amber-600 mb-1">Total Payable</Text>
-            <Text className="text-[15px] font-bold text-amber-700">{formatPKR(totalPayable)}</Text>
-          </View>
-          <View className="flex-1 bg-emerald-50 rounded-2xl p-3 border border-emerald-100">
-            <Text className="text-[10px] font-medium text-emerald-600 mb-1">Total Advance</Text>
-            <Text className="text-[15px] font-bold text-emerald-700">
-              {formatPKR(totalAdvance)}
-            </Text>
+        <View className="mb-4">
+          <View
+            className=" bg-teal-500  rounded-2xl p-4 flex-row items-center justify-between"
+            style={{
+              shadowColor: '#F59E0B',
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.35,
+              shadowRadius: 12,
+              elevation: 6,
+            }}
+          >
+            <View className="flex-row items-center">
+              <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center mr-3">
+                <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
+              </View>
+              <View>
+                <Text className="text-[11px] font-bold tracking-widest text-amber-100">
+                  TOTAL PAYABLE
+                </Text>
+                <Text className="text-[12px] text-amber-50 mt-0.5">Amount due</Text>
+              </View>
+            </View>
+
+            <Text className="text-[24px] font-bold text-white">{formatPKR(totalPayable)}</Text>
           </View>
         </View>
 

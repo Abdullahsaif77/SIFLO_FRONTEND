@@ -200,9 +200,6 @@ function ProductCard({ product, onPress }: { product: Product; onPress: () => vo
         </View>
         <View className="flex-row items-center mt-1.5">
           <StockBadge status={status} />
-          <Text className="text-[11px] text-gray-500 ml-2">
-            {stock} {product.unit} left
-          </Text>
         </View>
       </View>
 
@@ -640,19 +637,7 @@ function ProductForm({
 
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <FormField label="Current Stock">
-            <TextInput
-              className="flex-1 text-[15px] text-gray-900 py-0"
-              placeholder="0"
-              placeholderTextColor="#9CA3AF"
-              value={values.currentStock === 0 ? '' : String(values.currentStock)}
-              onChangeText={(t) => set('currentStock', Number(t) || 0)}
-              keyboardType="number-pad"
-            />
-          </FormField>
-        </View>
-        <View className="flex-1">
-          <FormField label="Min Stock Level">
+          <FormField label="Minimum Stock Level">
             <TextInput
               className="flex-1 text-[15px] text-gray-900 py-0"
               placeholder="0"
@@ -661,9 +646,11 @@ function ProductForm({
               onChangeText={(t) => set('minimumStockLevel', Number(t) || 0)}
               keyboardType="number-pad"
             />
+            <Text className="text-[13px] text-gray-400">units</Text>
           </FormField>
         </View>
-        <View className="w-[90px]">
+
+        <View className="flex-1">
           <PickerField
             label="Unit"
             value={values.unit}
@@ -797,7 +784,6 @@ export default function ProductsScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('all')
-  const [sort, setSort] = useState<'name' | 'price' | 'stock'>('name')
 
   // ---- Categories state ----
   const [catMode, setCatMode] = useState<ScreenMode>('list')
@@ -872,14 +858,9 @@ export default function ProductsScreen() {
     if (category !== 'all') {
       result = result.filter((p) => getCategoryId(p.category) === category)
     }
-    result.sort((a, b) => {
-      if (sort === 'name') return a.name.localeCompare(b.name)
-      if (sort === 'price') return b.sellingPrice - a.sellingPrice
-      if (sort === 'stock') return a.currentStock - b.currentStock
-      return 0
-    })
+    result.sort((a, b) => a.name.localeCompare(b.name))
     return result
-  }, [products, category, sort])
+  }, [products, category])
 
   const lowStockCount = products.filter((p) => getStockStatus(p) !== 'in_stock').length
 
@@ -1237,16 +1218,7 @@ export default function ProductsScreen() {
 
             <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
               <Text className="text-[13px] font-bold text-gray-900 mb-3">Stock Information</Text>
-              <InfoRow
-                icon="cube-outline"
-                label="Current Stock"
-                value={`${selectedProduct.currentStock} ${selectedProduct.unit}`}
-              />
-              <InfoRow
-                icon="alert-circle-outline"
-                label="Minimum Stock"
-                value={`${selectedProduct.minimumStockLevel} ${selectedProduct.unit}`}
-              />
+
               <InfoRow
                 icon="grid-outline"
                 label="Category"
@@ -1498,31 +1470,12 @@ export default function ProductsScreen() {
           )}
         </View>
 
-        {/* Count / sort */}
+        {/* Count */}
         {tab === 'products' && (
           <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
             <Text className="text-[12px] text-gray-500">
               {filtered.length} result{filtered.length !== 1 ? 's' : ''}
             </Text>
-            <View className="flex-row items-center gap-2">
-              {(['name', 'price', 'stock'] as const).map((s) => (
-                <TouchableOpacity
-                  key={s}
-                  className={`px-3 py-1.5 rounded-full ${
-                    sort === s ? 'bg-emerald-50' : 'bg-white border border-gray-200'
-                  }`}
-                  onPress={() => setSort(s)}
-                >
-                  <Text
-                    className={`text-[11px] font-semibold ${
-                      sort === s ? 'text-emerald-600' : 'text-gray-600'
-                    }`}
-                  >
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
           </View>
         )}
 

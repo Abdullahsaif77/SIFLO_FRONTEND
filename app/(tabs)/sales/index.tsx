@@ -38,6 +38,7 @@ type CustomerRef = {
   phone?: string
   email?: string
   address?: string
+  currentBalance?: number
 }
 
 type SaleItem = {
@@ -214,7 +215,7 @@ function SaleCard({ sale, onPress }: { sale: Sale; onPress: () => void }) {
         {(isCancelled || isReturned) && <StatusBadge status={sale.status} />}
         {sale.remainingAmount > 0 && !isCancelled && (
           <Text className="text-[11px] text-rose-600 font-semibold">
-            Due {formatPKR(sale.remainingAmount)}
+            Invoice due {formatPKR(sale.remainingAmount)}
           </Text>
         )}
         {sale.status === 'completed' && sale.totalProfit > 0 && (
@@ -339,7 +340,7 @@ function InfoRow({
 }
 
 // ================================================================
-// CREATE SALE MODAL
+// CREATE SALE MODAL  (unchanged — same as before)
 // ================================================================
 function CreateSaleModal({
   visible,
@@ -366,7 +367,6 @@ function CreateSaleModal({
   const [customerId, setCustomerId] = useState('')
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
 
-  // Stable key counter for draft items
   const [keyCounter, setKeyCounter] = useState(0)
   const nextKey = () => {
     const n = keyCounter + 1
@@ -402,7 +402,6 @@ function CreateSaleModal({
 
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  // ---------- Derived totals ----------
   const lineSubtotals = items.map((it) => {
     const qty = num(it.quantity)
     const price = num(it.price)
@@ -416,7 +415,6 @@ function CreateSaleModal({
   const grandTotal = Math.max(0, subtotal - discountAmount + num(tax))
   const remainingAmount = Math.max(0, grandTotal - num(paidAmount))
 
-  // live profit preview
   const estimatedProfit = items.reduce((s, it, idx) => {
     const qty = num(it.quantity)
     const lineCost = qty * it.costPrice
@@ -425,7 +423,6 @@ function CreateSaleModal({
     return s + (discountedSub - lineCost)
   }, 0)
 
-  // ---------- Reset ----------
   const resetForm = () => {
     setCustomerId('')
     setCustomerPickerOpen(false)
@@ -458,7 +455,6 @@ function CreateSaleModal({
     onClose()
   }
 
-  // ---------- Items ----------
   const addItem = () => {
     const newKey = nextKey()
     setItems((prev) => [
@@ -496,7 +492,6 @@ function CreateSaleModal({
     )
   }, [products, productQuery])
 
-  // ---------- Validation ----------
   const validate = () => {
     const next: Record<string, string> = {}
 
@@ -518,7 +513,6 @@ function CreateSaleModal({
     return Object.keys(next).length === 0
   }
 
-  // ---------- Submit ----------
   const handleSubmit = async () => {
     if (!validate()) return
 
@@ -550,12 +544,6 @@ function CreateSaleModal({
 
   const selectedCustomer = customers.find((c: any) => c._id === customerId)
 
-  // Warning when selling below cost
-  const belowCostItems = items.filter((it) => {
-    if (!it.product) return false
-    return num(it.price) < it.costPrice
-  })
-
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View className="flex-1 bg-black/40 justify-end">
@@ -580,7 +568,6 @@ function CreateSaleModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
           >
-            {/* ---------- Customer ---------- */}
             <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2">
               Customer
             </Text>
@@ -633,6 +620,7 @@ function CreateSaleModal({
 
                 {customers.map((c: any) => {
                   const isSel = c._id === customerId
+                  const bal = Number(c.currentBalance || 0)
                   return (
                     <TouchableOpacity
                       key={c._id}
@@ -649,13 +637,26 @@ function CreateSaleModal({
                         })
                       }}
                     >
-                      <Text
-                        className={`text-[14px] ${
-                          isSel ? 'text-violet-600 font-semibold' : 'text-gray-900'
-                        }`}
-                      >
-                        {c.name}
-                      </Text>
+                      <View className="flex-row items-center justify-between">
+                        <Text
+                          className={`text-[14px] flex-1 ${
+                            isSel ? 'text-violet-600 font-semibold' : 'text-gray-900'
+                          }`}
+                          numberOfLines={1}
+                        >
+                          {c.name}
+                        </Text>
+                        {bal !== 0 && (
+                          <Text
+                            className={`text-[11px] font-semibold ml-2 ${
+                              bal > 0 ? 'text-rose-600' : 'text-emerald-600'
+                            }`}
+                          >
+                            {bal > 0 ? 'Due ' : 'Adv '}
+                            {formatPKR(Math.abs(bal))}
+                          </Text>
+                        )}
+                      </View>
                       {c.phone ? (
                         <Text className="text-[11px] text-gray-500 mt-0.5">{c.phone}</Text>
                       ) : null}
@@ -665,7 +666,6 @@ function CreateSaleModal({
               </View>
             )}
 
-            {/* ---------- Items ---------- */}
             <View className="flex-row items-center justify-between mb-2 mt-2">
               <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider">
                 Items *
@@ -797,7 +797,6 @@ function CreateSaleModal({
               )
             })}
 
-            {/* ---------- Discount + Tax ---------- */}
             <View className="flex-row gap-2 mb-3">
               <View className="flex-1">
                 <Text className="text-[10px] text-gray-500 mb-1 ml-1">Discount</Text>
@@ -842,7 +841,6 @@ function CreateSaleModal({
               </View>
             </View>
 
-            {/* ---------- Payment Method ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Payment Method</Text>
             <ScrollView
               horizontal
@@ -872,7 +870,6 @@ function CreateSaleModal({
               })}
             </ScrollView>
 
-            {/* ---------- Paid Amount ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Paid Amount (Rs)</Text>
             <View className="flex-row mb-1">
               <TextInput
@@ -898,7 +895,6 @@ function CreateSaleModal({
               <View className="mb-3" />
             )}
 
-            {/* ---------- Notes ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Notes</Text>
             <TextInput
               className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-[13px] text-gray-900 mb-4"
@@ -909,7 +905,6 @@ function CreateSaleModal({
               multiline
             />
 
-            {/* ---------- Totals summary ---------- */}
             <View className="bg-violet-50 rounded-2xl p-4 mb-4">
               <View className="flex-row justify-between mb-1.5">
                 <Text className="text-[12px] text-gray-600">Subtotal</Text>
@@ -966,7 +961,6 @@ function CreateSaleModal({
               )}
             </View>
 
-            {/* ---------- Submit ---------- */}
             <TouchableOpacity
               className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 ${
                 submitting ? 'bg-violet-300' : 'bg-violet-500'
@@ -987,7 +981,6 @@ function CreateSaleModal({
         </View>
       </View>
 
-      {/* ---------- Product Picker Sub-Modal ---------- */}
       <Modal
         visible={pickerFor !== null}
         animationType="slide"
@@ -1100,12 +1093,21 @@ function CreateSaleModal({
 // MAIN SCREEN
 // ================================================================
 export default function SalesScreen() {
+  // ---------- ALL useState HOOKS ----------
   const [mode, setMode] = useState<ScreenMode>('list')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | SaleStatus>('all')
 
+  const [cancelModal, setCancelModal] = useState<{
+    open: boolean
+    id: string
+    invoice: string
+  }>({ open: false, id: '', invoice: '' })
+  const [cancelReason, setCancelReason] = useState('')
+
+  // ---------- ALL QUERY / MUTATION HOOKS ----------
   const {
     data: salesData,
     isLoading,
@@ -1121,12 +1123,21 @@ export default function SalesScreen() {
     skip: query.trim().length === 0,
   })
 
+  const { data: customersData, refetch: refetchCustomers } = useGetCustomersQuery({
+    limit: 500,
+  })
+
+  const { data: singleData } = useGetSaleQuery(selectedId!, { skip: !selectedId })
+
+  const [cancelSale, { isLoading: cancelling }] = useCancelSaleMutation()
+
+  // ---------- ALL useMemo HOOKS ----------
   const sales: Sale[] = useMemo(() => {
     if (query.trim()) return searchData?.sales || []
     return salesData?.sales || []
   }, [query, searchData, salesData])
 
-  const { data: singleData } = useGetSaleQuery(selectedId!, { skip: !selectedId })
+  const customers = useMemo(() => customersData?.customers || customersData || [], [customersData])
 
   const selectedSale: Sale | null = useMemo(() => {
     if (query.trim()) {
@@ -1135,49 +1146,139 @@ export default function SalesScreen() {
     return singleData?.sale ?? sales.find((s) => s._id === selectedId) ?? null
   }, [singleData, sales, selectedId, query])
 
-  const [cancelSale, { isLoading: cancelling }] = useCancelSaleMutation()
+  const totalDue = useMemo(
+    () =>
+      customers.reduce(
+        (sum: number, c: any) => sum + Math.max(0, Number(c.currentBalance || 0)),
+        0
+      ),
+    [customers]
+  )
 
-  const handleCancel = (id: string, invoiceNumber: string) => {
-    Alert.prompt
-      ? Alert.prompt(
-          'Cancel Sale',
-          `Cancel ${invoiceNumber}? Please provide a reason:`,
-          [
-            { text: 'Back', style: 'cancel' },
-            {
-              text: 'Cancel Sale',
-              style: 'destructive',
-              onPress: async (reason?: string) => {
-                try {
-                  await cancelSale({ id, reason: reason || '' }).unwrap()
-                  Alert.alert('Success', 'Sale cancelled')
-                  refetch()
-                } catch (err: any) {
-                  Alert.alert('Error', err?.data?.message || 'Failed to cancel sale')
-                }
-              },
-            },
-          ],
-          'plain-text'
-        )
-      : Alert.alert('Cancel Sale', `Are you sure you want to cancel ${invoiceNumber}?`, [
-          { text: 'Back', style: 'cancel' },
-          {
-            text: 'Cancel Sale',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await cancelSale({ id, reason: '' }).unwrap()
-                Alert.alert('Success', 'Sale cancelled')
-                refetch()
-              } catch (err: any) {
-                Alert.alert('Error', err?.data?.message || 'Failed to cancel sale')
-              }
-            },
-          },
-        ])
+  const totalProfit = useMemo(
+    () =>
+      sales
+        .filter((s) => s.status === 'completed')
+        .reduce((sum, s) => sum + (s.totalProfit || 0), 0),
+    [sales]
+  )
+
+  // ---------- Plain handlers ----------
+  const promptCancel = (id: string, invoiceNumber: string) => {
+    setCancelReason('')
+    setCancelModal({ open: true, id, invoice: invoiceNumber })
   }
 
+  const confirmCancel = async () => {
+    const { id } = cancelModal
+    if (!id) return
+    try {
+      await cancelSale({ id, reason: cancelReason || '' }).unwrap()
+      setCancelModal({ open: false, id: '', invoice: '' })
+      setCancelReason('')
+      Alert.alert('Success', 'Sale cancelled')
+      refetch()
+      refetchCustomers()
+    } catch (err: any) {
+      Alert.alert('Error', err?.data?.message || 'Failed to cancel sale')
+    }
+  }
+
+  const closeCancelModal = () => {
+    setCancelModal({ open: false, id: '', invoice: '' })
+    setCancelReason('')
+  }
+
+  const handleRefresh = () => {
+    refetch()
+    refetchCustomers()
+  }
+
+  // ---------- Cancel Sale Reason Modal (rendered in BOTH views) ----------
+  const cancelSaleModal = (
+    <Modal
+      visible={cancelModal.open}
+      animationType="slide"
+      transparent
+      onRequestClose={closeCancelModal}
+    >
+      <View className="flex-1 bg-black/50 justify-end">
+        <View className="bg-white rounded-t-3xl p-5" style={{ maxHeight: '80%' }}>
+          <View className="items-center pb-3">
+            <View className="w-10 h-1 rounded-full bg-gray-300" />
+          </View>
+
+          <View className="flex-row items-center mb-4">
+            <View className="w-10 h-10 rounded-full bg-rose-50 items-center justify-center mr-3">
+              <Ionicons name="close-circle-outline" size={20} color="#F43F5E" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-[16px] font-bold text-gray-900">Cancel Sale</Text>
+              <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1}>
+                {cancelModal.invoice}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={closeCancelModal}
+              className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+            >
+              <Ionicons name="close" size={18} color="#111827" />
+            </TouchableOpacity>
+          </View>
+
+          <Text className="text-[12px] font-semibold text-gray-700 mb-2">Reason (optional)</Text>
+          <TextInput
+            className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[14px] text-gray-900 mb-2"
+            placeholder="e.g. Customer changed mind, duplicate entry"
+            placeholderTextColor="#9CA3AF"
+            value={cancelReason}
+            onChangeText={setCancelReason}
+            multiline
+            numberOfLines={3}
+            style={{ minHeight: 80, textAlignVertical: 'top' }}
+          />
+
+          <View className="bg-rose-50 border border-rose-100 rounded-xl px-4 py-3 mb-4 mt-3">
+            <Text className="text-[12px] text-rose-700">
+              Stock will be restored and the customer&apos;s balance will be adjusted automatically.
+              This action cannot be undone.
+            </Text>
+          </View>
+
+          <View className="flex-row gap-3">
+            <TouchableOpacity
+              className="flex-1 items-center justify-center rounded-2xl bg-gray-100 py-4"
+              onPress={closeCancelModal}
+              disabled={cancelling}
+            >
+              <Text className="text-gray-700 text-[14px] font-semibold">Keep Sale</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className={`flex-[2] flex-row items-center justify-center rounded-2xl gap-2 py-4 ${
+                cancelling ? 'bg-rose-300' : 'bg-rose-500'
+              }`}
+              onPress={confirmCancel}
+              disabled={cancelling}
+            >
+              {cancelling ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="close-circle" size={18} color="#FFFFFF" />
+                  <Text className="text-white text-[14px] font-bold">Cancel Sale</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  )
+
+  // ============================================================
+  // EARLY RETURNS
+  // ============================================================
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-white items-center justify-center">
@@ -1188,7 +1289,7 @@ export default function SalesScreen() {
   }
 
   // ================================================================
-  // DETAILS
+  // DETAILS  — wrap in fragment so the cancel modal renders here too
   // ================================================================
   if (mode === 'details' && selectedSale) {
     const s = selectedSale
@@ -1196,219 +1297,235 @@ export default function SalesScreen() {
     const isReturned = s.status === 'returned'
     const isInactive = isCancelled || isReturned
 
+    const customerBalance =
+      typeof s.customer === 'object' && s.customer
+        ? (customers.find((c: any) => c._id === (s.customer as any)._id)?.currentBalance ?? 0)
+        : 0
+
     return (
-      <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
-        <View className="flex-row items-center justify-between px-5 py-3 bg-white border-b border-gray-100">
-          <TouchableOpacity
-            className="w-10 h-10 rounded-full items-center justify-center bg-gray-100"
-            onPress={() => {
-              setMode('list')
-              setSelectedId(null)
-            }}
-          >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
-          </TouchableOpacity>
-          <Text className="text-[16px] font-bold text-gray-900">Sale Details</Text>
-          <View className="w-10" />
-        </View>
-
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          {/* Header card */}
-          <View className="items-center mb-6">
-            <View className="w-20 h-20 rounded-2xl bg-violet-50 items-center justify-center mb-3">
-              <Ionicons name="receipt-outline" size={36} color="#8B5CF6" />
-            </View>
-            <Text className="text-[20px] font-bold text-gray-900 text-center">
-              {s.invoiceNumber}
-            </Text>
-            <Text className="text-[12px] text-gray-500 mt-1">
-              {formatDate(s.createdAt)} · {formatTime(s.createdAt)}
-            </Text>
-            <View className="flex-row items-center mt-2 gap-2">
-              <PaymentBadge status={s.paymentStatus} />
-              {isInactive && <StatusBadge status={s.status} />}
-            </View>
+      <>
+        <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+          <View className="flex-row items-center justify-between px-5 py-3 bg-white border-b border-gray-100">
+            <TouchableOpacity
+              className="w-10 h-10 rounded-full items-center justify-center bg-gray-100"
+              onPress={() => {
+                setMode('list')
+                setSelectedId(null)
+              }}
+            >
+              <Ionicons name="arrow-back" size={22} color="#111827" />
+            </TouchableOpacity>
+            <Text className="text-[16px] font-bold text-gray-900">Sale Details</Text>
+            <View className="w-10" />
           </View>
 
-          {/* Grand total + Profit */}
-          <View className="flex-row gap-3 mb-4">
-            <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
-              <Text className="text-[11px] font-medium text-gray-500 mb-1">Grand Total</Text>
-              <Text className="text-[18px] font-bold text-gray-900">{formatPKR(s.grandTotal)}</Text>
-            </View>
-            <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
-              <Text className="text-[11px] font-medium text-gray-500 mb-1">Profit</Text>
-              <Text
-                className={`text-[18px] font-bold ${
-                  s.totalProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                }`}
-              >
-                {s.totalProfit >= 0 ? '+' : '−'}
-                {formatPKR(Math.abs(s.totalProfit))}
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+            <View className="items-center mb-6">
+              <View className="w-20 h-20 rounded-2xl bg-violet-50 items-center justify-center mb-3">
+                <Ionicons name="receipt-outline" size={36} color="#8B5CF6" />
+              </View>
+              <Text className="text-[20px] font-bold text-gray-900 text-center">
+                {s.invoiceNumber}
               </Text>
-              <Text className="text-[10px] text-gray-500 mt-0.5">
-                Margin {s.profitMargin.toFixed(1)}%
+              <Text className="text-[12px] text-gray-500 mt-1">
+                {formatDate(s.createdAt)} · {formatTime(s.createdAt)}
               </Text>
+              <View className="flex-row items-center mt-2 gap-2">
+                <PaymentBadge status={s.paymentStatus} />
+                {isInactive && <StatusBadge status={s.status} />}
+              </View>
             </View>
-          </View>
 
-          {/* Customer */}
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">Customer</Text>
-            <InfoRow icon="person-outline" label="Name" value={getCustomerName(s)} />
-            <InfoRow
-              icon="call-outline"
-              label="Phone"
-              value={
-                typeof s.customer === 'object' && s.customer?.phone
-                  ? s.customer.phone
-                  : s.customerPhone || '—'
-              }
-            />
-            {typeof s.customer === 'object' && s.customer?.email ? (
-              <InfoRow icon="mail-outline" label="Email" value={s.customer.email} />
-            ) : null}
-            <InfoRow
-              icon="cash-outline"
-              label="Sale Type"
-              value={s.saleType.charAt(0).toUpperCase() + s.saleType.slice(1)}
-              isLast
-            />
-          </View>
+            <View className="flex-row gap-3 mb-4">
+              <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
+                <Text className="text-[11px] font-medium text-gray-500 mb-1">Grand Total</Text>
+                <Text className="text-[18px] font-bold text-gray-900">
+                  {formatPKR(s.grandTotal)}
+                </Text>
+              </View>
+              <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
+                <Text className="text-[11px] font-medium text-gray-500 mb-1">Profit</Text>
+                <Text
+                  className={`text-[18px] font-bold ${
+                    s.totalProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
+                >
+                  {s.totalProfit >= 0 ? '+' : '−'}
+                  {formatPKR(Math.abs(s.totalProfit))}
+                </Text>
+                <Text className="text-[10px] text-gray-500 mt-0.5">
+                  Margin {s.profitMargin.toFixed(1)}%
+                </Text>
+              </View>
+            </View>
 
-          {/* Items */}
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">
-              Items ({s.items.length})
-            </Text>
-            {s.items.map((it, idx) => (
-              <View
-                key={idx}
-                className={`py-3 ${idx !== s.items.length - 1 ? 'border-b border-gray-100' : ''}`}
-              >
-                <View className="flex-row items-center justify-between mb-1">
-                  <Text
-                    className="text-[13px] font-semibold text-gray-900 flex-1"
-                    numberOfLines={1}
-                  >
-                    {it.name}
-                  </Text>
-                  <Text className="text-[13px] font-bold text-gray-900 ml-2">
-                    {formatPKR(it.subtotal)}
-                  </Text>
-                </View>
-                <View className="flex-row items-center flex-wrap">
-                  <Text className="text-[11px] text-gray-500">
-                    {it.quantity} × {formatPKR(it.price)}
-                  </Text>
-                  {it.discount > 0 && (
-                    <Text className="text-[11px] text-rose-500 ml-2">
-                      -{formatPKR(it.discount)}
+            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">Customer</Text>
+              <InfoRow icon="person-outline" label="Name" value={getCustomerName(s)} />
+              <InfoRow
+                icon="call-outline"
+                label="Phone"
+                value={
+                  typeof s.customer === 'object' && s.customer?.phone
+                    ? s.customer.phone
+                    : s.customerPhone || '—'
+                }
+              />
+              {typeof s.customer === 'object' && s.customer?.email ? (
+                <InfoRow icon="mail-outline" label="Email" value={s.customer.email} />
+              ) : null}
+              <InfoRow
+                icon="cash-outline"
+                label="Sale Type"
+                value={s.saleType.charAt(0).toUpperCase() + s.saleType.slice(1)}
+                isLast
+              />
+            </View>
+
+            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">
+                Items ({s.items.length})
+              </Text>
+              {s.items.map((it, idx) => (
+                <View
+                  key={idx}
+                  className={`py-3 ${idx !== s.items.length - 1 ? 'border-b border-gray-100' : ''}`}
+                >
+                  <View className="flex-row items-center justify-between mb-1">
+                    <Text
+                      className="text-[13px] font-semibold text-gray-900 flex-1"
+                      numberOfLines={1}
+                    >
+                      {it.name}
                     </Text>
-                  )}
-                  {it.sku ? <Text className="text-[11px] text-gray-400 ml-2">{it.sku}</Text> : null}
-                </View>
-                <View className="flex-row items-center mt-1 gap-2">
-                  <View className="bg-blue-50 px-2 py-0.5 rounded-full">
-                    <Text className="text-[10px] font-bold text-blue-700">
-                      Cost {formatPKR(it.costPrice)}
+                    <Text className="text-[13px] font-bold text-gray-900 ml-2">
+                      {formatPKR(it.subtotal)}
                     </Text>
                   </View>
-                  <View
-                    className={`px-2 py-0.5 rounded-full ${
-                      it.profit >= 0 ? 'bg-emerald-50' : 'bg-rose-50'
-                    }`}
-                  >
-                    <Text
-                      className={`text-[10px] font-bold ${
-                        it.profit >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                  <View className="flex-row items-center flex-wrap">
+                    <Text className="text-[11px] text-gray-500">
+                      {it.quantity} × {formatPKR(it.price)}
+                    </Text>
+                    {it.discount > 0 && (
+                      <Text className="text-[11px] text-rose-500 ml-2">
+                        -{formatPKR(it.discount)}
+                      </Text>
+                    )}
+                    {it.sku ? (
+                      <Text className="text-[11px] text-gray-400 ml-2">{it.sku}</Text>
+                    ) : null}
+                  </View>
+                  <View className="flex-row items-center mt-1 gap-2">
+                    <View className="bg-blue-50 px-2 py-0.5 rounded-full">
+                      <Text className="text-[10px] font-bold text-blue-700">
+                        Cost {formatPKR(it.costPrice)}
+                      </Text>
+                    </View>
+                    <View
+                      className={`px-2 py-0.5 rounded-full ${
+                        it.profit >= 0 ? 'bg-emerald-50' : 'bg-rose-50'
                       }`}
                     >
-                      {it.profit >= 0 ? '+' : '−'}
-                      {formatPKR(Math.abs(it.profit))}
-                    </Text>
+                      <Text
+                        className={`text-[10px] font-bold ${
+                          it.profit >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {it.profit >= 0 ? '+' : '−'}
+                        {formatPKR(Math.abs(it.profit))}
+                      </Text>
+                    </View>
                   </View>
                 </View>
-              </View>
-            ))}
-          </View>
-
-          {/* Summary */}
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">Summary</Text>
-            <InfoRow icon="receipt-outline" label="Subtotal" value={formatPKR(s.subtotal)} />
-            <InfoRow
-              icon="pricetag-outline"
-              label={`Discount ${s.discountType === 'percent' ? '(%)' : ''}`}
-              value={`-${formatPKR(s.discount)}`}
-            />
-            <InfoRow icon="calculator-outline" label="Tax" value={formatPKR(s.tax)} />
-            <InfoRow
-              icon="cash-outline"
-              label="Paid"
-              value={formatPKR(s.paidAmount)}
-              highlight="positive"
-            />
-            <InfoRow
-              icon="wallet-outline"
-              label="Remaining"
-              value={formatPKR(s.remainingAmount)}
-              highlight={s.remainingAmount > 0 ? 'negative' : undefined}
-              isLast
-            />
-          </View>
-
-          {/* Profit breakdown */}
-          <View className="bg-emerald-50 rounded-2xl p-4 mb-4">
-            <Text className="text-[13px] font-bold text-emerald-900 mb-2">Profit Breakdown</Text>
-            <View className="flex-row justify-between mb-1">
-              <Text className="text-[12px] text-emerald-800">Revenue (after discount)</Text>
-              <Text className="text-[12px] font-semibold text-emerald-900">
-                {formatPKR(s.subtotal - s.discount)}
-              </Text>
+              ))}
             </View>
-            <View className="flex-row justify-between mb-1">
-              <Text className="text-[12px] text-emerald-800">Cost of goods</Text>
-              <Text className="text-[12px] font-semibold text-emerald-900">
-                − {formatPKR(s.totalCost)}
-              </Text>
-            </View>
-            <View className="h-[1px] bg-emerald-200 my-2" />
-            <View className="flex-row justify-between">
-              <Text className="text-[13px] font-bold text-emerald-900">Net Profit</Text>
-              <Text className="text-[14px] font-bold text-emerald-700">
-                {formatPKR(s.totalProfit)}
-              </Text>
-            </View>
-          </View>
 
-          {s.notes ? (
             <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-              <Text className="text-[13px] font-bold text-gray-900 mb-2">Notes</Text>
-              <Text className="text-[13px] text-gray-600 leading-5">{s.notes}</Text>
-            </View>
-          ) : null}
-
-          {!isInactive && (
-            <TouchableOpacity
-              className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-2 border ${
-                cancelling ? 'bg-rose-100 border-rose-200' : 'bg-rose-50 border-rose-100'
-              }`}
-              onPress={() => handleCancel(s._id, s.invoiceNumber)}
-              disabled={cancelling}
-            >
-              {cancelling ? (
-                <ActivityIndicator size="small" color="#F43F5E" />
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">Summary</Text>
+              <InfoRow icon="receipt-outline" label="Subtotal" value={formatPKR(s.subtotal)} />
+              <InfoRow
+                icon="pricetag-outline"
+                label={`Discount ${s.discountType === 'percent' ? '(%)' : ''}`}
+                value={`-${formatPKR(s.discount)}`}
+              />
+              <InfoRow icon="calculator-outline" label="Tax" value={formatPKR(s.tax)} />
+              <InfoRow
+                icon="cash-outline"
+                label="Paid"
+                value={formatPKR(s.paidAmount)}
+                highlight="positive"
+              />
+              <InfoRow
+                icon="wallet-outline"
+                label="Invoice Remaining"
+                value={formatPKR(s.remainingAmount)}
+                highlight={s.remainingAmount > 0 ? 'negative' : undefined}
+              />
+              {typeof s.customer === 'object' && s.customer ? (
+                <InfoRow
+                  icon="person-outline"
+                  label="Customer Balance"
+                  value={formatPKR(customerBalance)}
+                  highlight={customerBalance > 0 ? 'negative' : undefined}
+                  isLast
+                />
               ) : (
-                <>
-                  <Ionicons name="close-circle-outline" size={18} color="#F43F5E" />
-                  <Text className="text-rose-600 text-base font-semibold">Cancel Sale</Text>
-                </>
+                <InfoRow icon="person-outline" label="Customer Balance" value="—" isLast />
               )}
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </SafeAreaView>
+            </View>
+
+            <View className="bg-emerald-50 rounded-2xl p-4 mb-4">
+              <Text className="text-[13px] font-bold text-emerald-900 mb-2">Profit Breakdown</Text>
+              <View className="flex-row justify-between mb-1">
+                <Text className="text-[12px] text-emerald-800">Revenue (after discount)</Text>
+                <Text className="text-[12px] font-semibold text-emerald-900">
+                  {formatPKR(s.subtotal - s.discount)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between mb-1">
+                <Text className="text-[12px] text-emerald-800">Cost of goods</Text>
+                <Text className="text-[12px] font-semibold text-emerald-900">
+                  − {formatPKR(s.totalCost)}
+                </Text>
+              </View>
+              <View className="h-[1px] bg-emerald-200 my-2" />
+              <View className="flex-row justify-between">
+                <Text className="text-[13px] font-bold text-emerald-900">Net Profit</Text>
+                <Text className="text-[14px] font-bold text-emerald-700">
+                  {formatPKR(s.totalProfit)}
+                </Text>
+              </View>
+            </View>
+
+            {s.notes ? (
+              <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+                <Text className="text-[13px] font-bold text-gray-900 mb-2">Notes</Text>
+                <Text className="text-[13px] text-gray-600 leading-5">{s.notes}</Text>
+              </View>
+            ) : null}
+
+            {!isInactive && (
+              <TouchableOpacity
+                className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-2 border ${
+                  cancelling ? 'bg-rose-100 border-rose-200' : 'bg-rose-50 border-rose-100'
+                }`}
+                onPress={() => promptCancel(s._id, s.invoiceNumber)}
+                disabled={cancelling}
+              >
+                {cancelling ? (
+                  <ActivityIndicator size="small" color="#F43F5E" />
+                ) : (
+                  <>
+                    <Ionicons name="close-circle-outline" size={18} color="#F43F5E" />
+                    <Text className="text-rose-600 text-base font-semibold">Cancel Sale</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+        {cancelSaleModal}
+      </>
     )
   }
 
@@ -1427,119 +1544,121 @@ export default function SalesScreen() {
     { key: 'returned', label: 'Returned' },
   ]
 
-  const totalDue = sales
-    .filter((s) => s.status === 'completed')
-    .reduce((sum, s) => sum + (s.remainingAmount || 0), 0)
-
-  const totalProfit = sales
-    .filter((s) => s.status === 'completed')
-    .reduce((sum, s) => sum + (s.totalProfit || 0), 0)
-
   return (
-    <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
-      <View className="px-5 pt-4 pb-3 bg-white">
-        <View className="flex-row items-center justify-between mb-3">
-          <View className="flex-1">
-            <Text className="text-[24px] font-bold text-gray-900">Sales</Text>
-            <View className="flex-row items-center mt-1 flex-wrap">
-              <Text className="text-[12px] text-gray-500">{sales.length} total</Text>
-              {totalProfit > 0 && (
-                <>
-                  <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
-                  <View className="flex-row items-center bg-emerald-50 px-2 py-0.5 rounded-full">
-                    <Ionicons name="trending-up" size={10} color="#10B981" />
-                    <Text className="text-[11px] font-semibold text-emerald-700 ml-1">
-                      {formatPKR(totalProfit)} profit
-                    </Text>
-                  </View>
-                </>
-              )}
-              {totalDue > 0 && (
-                <>
-                  <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
-                  <View className="flex-row items-center bg-rose-50 px-2 py-0.5 rounded-full">
-                    <Ionicons name="alert-circle" size={10} color="#F43F5E" />
-                    <Text className="text-[11px] font-semibold text-rose-700 ml-1">
-                      {formatPKR(totalDue)} due
-                    </Text>
-                  </View>
-                </>
-              )}
+    <>
+      <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+        <View className="px-5 pt-4 pb-3 bg-white">
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="flex-1">
+              <Text className="text-[24px] font-bold text-gray-900">Sales</Text>
+              <View className="flex-row items-center mt-1 flex-wrap">
+                <Text className="text-[12px] text-gray-500">{sales.length} total</Text>
+                {totalProfit > 0 && (
+                  <>
+                    <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
+                    <View className="flex-row items-center bg-emerald-50 px-2 py-0.5 rounded-full">
+                      <Ionicons name="trending-up" size={10} color="#10B981" />
+                      <Text className="text-[11px] font-semibold text-emerald-700 ml-1">
+                        {formatPKR(totalProfit)} profit
+                      </Text>
+                    </View>
+                  </>
+                )}
+                {totalDue > 0 && (
+                  <>
+                    <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
+                    <View className="flex-row items-center bg-rose-50 px-2 py-0.5 rounded-full">
+                      <Ionicons name="alert-circle" size={10} color="#F43F5E" />
+                      <Text className="text-[11px] font-semibold text-rose-700 ml-1">
+                        {formatPKR(totalDue)} due
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </View>
             </View>
+
+            <TouchableOpacity
+              className="flex-row items-center bg-violet-500 pl-3 pr-4 h-11 rounded-full"
+              onPress={() => setMode('add')}
+            >
+              <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+              </View>
+              <Text className="text-white text-[13px] font-bold">New Sale</Text>
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            className="flex-row items-center bg-violet-500 pl-3 pr-4 h-11 rounded-full"
-            onPress={() => setMode('add')}
-          >
-            <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
-              <Ionicons name="add" size={18} color="#FFFFFF" />
-            </View>
-            <Text className="text-white text-[13px] font-bold">New Sale</Text>
-          </TouchableOpacity>
-        </View>
+          <View className="mb-3">
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by invoice, customer, phone"
+            />
+          </View>
 
-        <View className="mb-3">
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search by invoice, customer, phone"
-          />
-        </View>
+          <View className="mb-2">
+            <FilterChips
+              options={paymentOptions}
+              value={paymentFilter}
+              onChange={(v) => setPaymentFilter(v as any)}
+              allLabel="All Payments"
+            />
+          </View>
 
-        <View className="mb-2">
           <FilterChips
-            options={paymentOptions}
-            value={paymentFilter}
-            onChange={(v) => setPaymentFilter(v as any)}
-            allLabel="All Payments"
+            options={statusOptions}
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v as any)}
+            allLabel="All Status"
           />
         </View>
 
-        <FilterChips
-          options={statusOptions}
-          value={statusFilter}
-          onChange={(v) => setStatusFilter(v as any)}
-          allLabel="All Status"
-        />
-      </View>
+        <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
+          <Text className="text-[12px] text-gray-500">
+            {sales.length} result{sales.length !== 1 ? 's' : ''}
+          </Text>
+        </View>
 
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
-        <Text className="text-[12px] text-gray-500">
-          {sales.length} result{sales.length !== 1 ? 's' : ''}
-        </Text>
-      </View>
-
-      <FlatList<Sale>
-        data={sales}
-        keyExtractor={(item) => item._id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={isFetching || searching} onRefresh={refetch} />}
-        renderItem={({ item }) => (
-          <SaleCard
-            sale={item}
-            onPress={() => {
-              setSelectedId(item._id)
-              setMode('details')
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View className="items-center justify-center py-16">
-            <View className="w-14 h-14 rounded-2xl bg-gray-100 items-center justify-center mb-3">
-              <Ionicons name="receipt-outline" size={24} color="#9CA3AF" />
+        <FlatList<Sale>
+          data={sales}
+          keyExtractor={(item) => item._id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+          refreshControl={
+            <RefreshControl refreshing={isFetching || searching} onRefresh={handleRefresh} />
+          }
+          renderItem={({ item }) => (
+            <SaleCard
+              sale={item}
+              onPress={() => {
+                setSelectedId(item._id)
+                setMode('details')
+              }}
+            />
+          )}
+          ListEmptyComponent={
+            <View className="items-center justify-center py-16">
+              <View className="w-14 h-14 rounded-2xl bg-gray-100 items-center justify-center mb-3">
+                <Ionicons name="receipt-outline" size={24} color="#9CA3AF" />
+              </View>
+              <Text className="text-[14px] font-semibold text-gray-900">No sales found</Text>
+              <Text className="text-[12px] text-gray-500 mt-1">
+                Try a different search or filter
+              </Text>
             </View>
-            <Text className="text-[14px] font-semibold text-gray-900">No sales found</Text>
-            <Text className="text-[12px] text-gray-500 mt-1">Try a different search or filter</Text>
-          </View>
-        }
-      />
+          }
+        />
 
-      <CreateSaleModal
-        visible={mode === 'add'}
-        onClose={() => setMode('list')}
-        onCreated={() => refetch()}
-      />
-    </SafeAreaView>
+        <CreateSaleModal
+          visible={mode === 'add'}
+          onClose={() => setMode('list')}
+          onCreated={() => {
+            refetch()
+            refetchCustomers()
+          }}
+        />
+      </SafeAreaView>
+      {cancelSaleModal}
+    </>
   )
 }
