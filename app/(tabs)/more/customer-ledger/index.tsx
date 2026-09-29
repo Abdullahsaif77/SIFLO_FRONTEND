@@ -1,3 +1,4 @@
+// app/(tabs)/more/customers/ledger.tsx
 import React, { useMemo, useState } from 'react'
 import {
   View,
@@ -59,6 +60,9 @@ const T = {
   border: '#EEEEF2',
 }
 
+// ================================================================
+// TRANSACTION META
+// ================================================================
 const TX_META: Record<
   LedgerEntryType,
   { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }
@@ -66,7 +70,7 @@ const TX_META: Record<
   opening: { label: 'Opening', icon: 'flag-outline', color: '#6366F1', bg: '#EEF2FF' },
   sale: { label: 'Sale', icon: 'cart-outline', color: '#EF4444', bg: '#FEF2F2' },
   payment: { label: 'Payment', icon: 'cash-outline', color: '#10B981', bg: '#ECFDF5' },
-  sale_return: {
+  return: {
     label: 'Sale Return',
     icon: 'return-down-back-outline',
     color: '#F97316',
@@ -80,7 +84,10 @@ const TX_META: Record<
     bg: '#FFFBEB',
   },
   discount: { label: 'Discount', icon: 'pricetag-outline', color: '#A78BFA', bg: '#F5F3FF' },
-}
+} as Record<
+  LedgerEntryType,
+  { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }
+>
 
 // ================================================================
 // HELPERS
@@ -112,13 +119,17 @@ function formatTime(d?: string | null) {
   return new Date(d).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })
 }
 
-// Detect a reversal adjustment (i.e. "undo payment" entries).
-// These are adjustments where referenceId points back to a payment.
+// ✅ Prefer Mongoose-managed createdAt, which is always correct.
+//    Fall back to transactionDate only if createdAt is missing.
+function entryDisplayDate(entry: any): string | null {
+  if (!entry) return null
+  return entry.createdAt || entry.transactionDate || null
+}
+
 function isReversalAdjustment(entry: any): boolean {
   return entry?.type === 'adjustment' && entry?.referenceId != null
 }
 
-// Best-effort label for adjustment entries.
 function ledgerLabel(entry: any): string {
   if (isReversalAdjustment(entry)) return 'Undo Payment'
   if (entry?.type === 'adjustment') return 'Adjustment'
@@ -174,11 +185,13 @@ function LedgerRow({ entry, onPress }: { entry: LedgerEntry; onPress: () => void
   const isDebit = entry.direction === 'debit'
   const reversal = isReversalAdjustment(entry)
 
-  // Use a distinct icon + color when the entry is a reversal
   const icon = reversal ? 'arrow-undo-outline' : meta.icon
   const iconColor = reversal ? '#F97316' : meta.color
   const iconBg = reversal ? '#FFF7ED' : meta.bg
   const label = ledgerLabel(entry)
+
+  // ✅ Use createdAt (reliable) rather than transactionDate (buggy)
+  const displayDate = entryDisplayDate(entry)
 
   return (
     <TouchableOpacity
@@ -197,7 +210,7 @@ function LedgerRow({ entry, onPress }: { entry: LedgerEntry; onPress: () => void
           {label}
         </Text>
         <Text className="text-[10px] mt-0.5" style={{ color: T.textMuted }} numberOfLines={1}>
-          {formatDate(entry.transactionDate)} · {formatTime(entry.transactionDate)}
+          {formatDate(displayDate)} · {formatTime(displayDate)}
           {entry.reference ? ` · ${entry.reference}` : ''}
         </Text>
       </View>
@@ -430,6 +443,9 @@ function EntryDetailSheet({ entry, onClose }: { entry: LedgerEntry | null; onClo
   const iconBg = reversal ? '#FFF7ED' : meta.bg
   const label = ledgerLabel(entry)
 
+  // ✅ Use createdAt (reliable) rather than transactionDate (buggy)
+  const displayDate = entryDisplayDate(entry)
+
   return (
     <Modal visible={!!entry} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 bg-black/50 justify-end">
@@ -468,7 +484,7 @@ function EntryDetailSheet({ entry, onClose }: { entry: LedgerEntry | null; onClo
                 {formatPKR(entry.amount)}
               </Text>
               <Text className="text-[12px] mt-1" style={{ color: T.textSoft }}>
-                {formatDate(entry.transactionDate)} · {formatTime(entry.transactionDate)}
+                {formatDate(displayDate)} · {formatTime(displayDate)}
               </Text>
             </View>
 
@@ -531,21 +547,10 @@ function EntryDetailSheet({ entry, onClose }: { entry: LedgerEntry | null; onClo
 function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBack: () => void }) {
   const [tab, setTab] = useState<'ledger' | 'payments'>('ledger')
   const [typeFilter, setTypeFilter] = useState<LedgerEntryType | 'all'>('all')
-  const [rangeDays, setRangeDays] = useState<30 | 90 | 365 | 0>(30)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [selectedEntry, setSelectedEntry] = useState<LedgerEntry | null>(null)
 
-  const dateRange = useMemo(() => {
-    if (rangeDays === 0) return {}
-    const to = new Date()
-    const from = new Date()
-    from.setDate(from.getDate() - rangeDays)
-    const fmt = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    return { from: fmt(from), to: fmt(to) }
-  }, [rangeDays])
-
-  const { data: customerData } = useGetCustomerQuery(customerId)
+  const { data: customerData, refetch: refetchCustomer } = useGetCustomerQuery(customerId)
   const customer = customerData?.customer
 
   const {
@@ -555,7 +560,6 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
     refetch: refetchLedger,
   } = useGetCustomerLedgerQuery({
     customerId,
-    ...dateRange,
     type: typeFilter === 'all' ? undefined : typeFilter,
     page: 1,
     limit: 100,
@@ -563,7 +567,6 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
 
   const { data: summaryData, refetch: refetchSummary } = useGetCustomerLedgerSummaryQuery({
     customerId,
-    ...dateRange,
   })
 
   const { data: outstandingData, refetch: refetchOutstanding } = useGetCustomerOutstandingQuery({
@@ -586,6 +589,7 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
   const payments = paymentsData?.payments || []
 
   const handleRefresh = () => {
+    refetchCustomer()
     refetchLedger()
     refetchSummary()
     refetchOutstanding()
@@ -751,33 +755,7 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
 
         {tab === 'ledger' ? (
           <>
-            <View className="px-5 mt-5">
-              <Text className="text-[10px] font-bold uppercase mb-2" style={{ color: T.textMuted }}>
-                Period
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingRight: 20 }}
-              >
-                <FilterPill
-                  label="30 days"
-                  active={rangeDays === 30}
-                  onPress={() => setRangeDays(30)}
-                />
-                <FilterPill
-                  label="90 days"
-                  active={rangeDays === 90}
-                  onPress={() => setRangeDays(90)}
-                />
-                <FilterPill
-                  label="1 year"
-                  active={rangeDays === 365}
-                  onPress={() => setRangeDays(365)}
-                />
-                <FilterPill label="All" active={rangeDays === 0} onPress={() => setRangeDays(0)} />
-              </ScrollView>
-            </View>
+            {/* ✅ Period section removed — always shows all entries */}
 
             <View className="px-5 mt-4">
               <Text className="text-[10px] font-bold uppercase mb-2" style={{ color: T.textMuted }}>
@@ -805,8 +783,8 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
                 />
                 <FilterPill
                   label="Returns"
-                  active={typeFilter === 'sale_return'}
-                  onPress={() => setTypeFilter('sale_return')}
+                  active={typeFilter === 'return'}
+                  onPress={() => setTypeFilter('return')}
                 />
                 <FilterPill
                   label="Adjustments"
@@ -834,7 +812,7 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
                 <View className="bg-white rounded-2xl border border-gray-100 py-12 items-center">
                   <Ionicons name="document-text-outline" size={28} color={T.textMuted} />
                   <Text className="text-[12px] mt-2" style={{ color: T.textMuted }}>
-                    No entries in this period
+                    No entries
                   </Text>
                 </View>
               ) : (
@@ -871,11 +849,10 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
             ) : (
               <View className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
                 {payments.map((p: any) => {
-                  // Handle both new (normalized) and old shapes.
                   const reversal = p.type === 'adjustment' || p.direction === 'debit'
                   const amount = Number(p.amount ?? p.credit ?? p.debit ?? 0)
                   const method = p.paymentMethod || p.method
-                  const dateStr = p.paymentDate || p.transactionDate || p.createdAt
+                  const dateStr = p.createdAt || p.transactionDate || p.paymentDate
 
                   return (
                     <View
@@ -904,7 +881,7 @@ function CustomerLedgerDetail({ customerId, onBack }: { customerId: string; onBa
                         </Text>
                         <Text className="text-[10px] mt-0.5" style={{ color: T.textMuted }}>
                           {reversal ? 'Reversal · ' : ''}
-                          {formatDate(dateStr)}
+                          {formatDate(dateStr)} · {formatTime(dateStr)}
                           {method ? ` · ${method}` : ''}
                           {p.reference ? ` · ${p.reference}` : ''}
                         </Text>

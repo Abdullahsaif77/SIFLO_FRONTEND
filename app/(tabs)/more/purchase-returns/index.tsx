@@ -79,10 +79,8 @@ type PurchaseReturn = {
 
 type ScreenMode = 'list' | 'details' | 'add'
 
-// ✅ Draft item — no more `selected` boolean in state.
-//    Selection is derived from `quantity > 0`.
 type DraftItemState = {
-  quantity: string // '' means not selected
+  quantity: string
 }
 
 // ---------- Helpers ----------
@@ -300,7 +298,7 @@ function InfoRow({
 }
 
 // ================================================================
-// CREATE RETURN MODAL
+// CREATE RETURN MODAL  (unchanged)
 // ================================================================
 function CreateReturnModal({
   visible,
@@ -314,21 +312,17 @@ function CreateReturnModal({
   const [purchaseId, setPurchaseId] = useState<string | null>(null)
   const [purchasePickerOpen, setPurchasePickerOpen] = useState(false)
 
-  // Load purchases (for the picker)
   const { data: purchasesData } = useGetPurchasesQuery(
     { status: 'completed', limit: 50 },
     { skip: !visible }
   )
   const purchases = purchasesData?.purchases || []
 
-  // Load returnable items for the picked purchase
   const { data: returnableData, isFetching: loadingReturnable } = useGetReturnsByPurchaseQuery(
     purchaseId!,
     { skip: !purchaseId }
   )
 
-  // ✅ Only store user edits — quantity input per product.
-  //    Key = product id, value = { quantity: string }
   const [itemEdits, setItemEdits] = useState<Record<string, DraftItemState>>({})
   const [reason, setReason] = useState('')
   const [notes, setNotes] = useState('')
@@ -338,7 +332,6 @@ function CreateReturnModal({
 
   const [createReturn, { isLoading: submitting }] = useCreatePurchaseReturnMutation()
 
-  // ✅ Derive the display list from `returnableData` + `itemEdits`
   const draftItems = useMemo(() => {
     const list = returnableData?.returnableItems || []
     return list.map((ri: any) => {
@@ -361,7 +354,6 @@ function CreateReturnModal({
     })
   }, [returnableData, itemEdits])
 
-  // Reset
   const resetForm = () => {
     setPurchaseId(null)
     setPurchasePickerOpen(false)
@@ -378,11 +370,9 @@ function CreateReturnModal({
     onClose()
   }
 
-  // Derived totals
   const selectedItems = draftItems.filter((it) => it.selected)
   const totalReturnAmount = selectedItems.reduce((sum, it) => sum + it.lineTotal, 0)
 
-  // ✅ Toggle = set quantity to '1' or clear it
   const toggleItem = (productId: string) => {
     setItemEdits((prev) => {
       const current = prev[productId]?.quantity ?? ''
@@ -402,7 +392,6 @@ function CreateReturnModal({
     }))
   }
 
-  // Validation
   const validate = () => {
     const next: Record<string, string> = {}
     if (!purchaseId) next.purchase = 'Select a purchase'
@@ -449,12 +438,10 @@ function CreateReturnModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View className="flex-1 bg-black/40 justify-end">
         <View className="bg-white rounded-t-3xl" style={{ maxHeight: '95%' }}>
-          {/* Handle */}
           <View className="items-center pt-3 pb-1">
             <View className="w-10 h-1 rounded-full bg-gray-300" />
           </View>
 
-          {/* Header */}
           <View className="flex-row items-center justify-between px-5 py-3 border-b border-gray-100">
             <TouchableOpacity
               onPress={handleClose}
@@ -471,7 +458,6 @@ function CreateReturnModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
           >
-            {/* ---------- Purchase Picker ---------- */}
             <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2">
               Purchase *
             </Text>
@@ -518,7 +504,7 @@ function CreateReturnModal({
                           onPress={() => {
                             setPurchaseId(p._id)
                             setPurchasePickerOpen(false)
-                            setItemEdits({}) // reset edits when switching purchase
+                            setItemEdits({})
                             setErrors((prev) => {
                               const n = { ...prev }
                               delete n.purchase
@@ -544,7 +530,6 @@ function CreateReturnModal({
               </View>
             )}
 
-            {/* ---------- Returnable Items ---------- */}
             {purchaseId && (
               <>
                 <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2 mt-2">
@@ -641,7 +626,6 @@ function CreateReturnModal({
               </>
             )}
 
-            {/* ---------- Refund Method ---------- */}
             {purchaseId && selectedItems.length > 0 && (
               <>
                 <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2 mt-4">
@@ -672,7 +656,6 @@ function CreateReturnModal({
               </>
             )}
 
-            {/* ---------- Restock ---------- */}
             {purchaseId && selectedItems.length > 0 && (
               <TouchableOpacity
                 className="flex-row items-center bg-gray-50 rounded-xl border border-gray-200 p-3 mb-4"
@@ -695,7 +678,6 @@ function CreateReturnModal({
               </TouchableOpacity>
             )}
 
-            {/* ---------- Reason + Notes ---------- */}
             {purchaseId && (
               <>
                 <Text className="text-[10px] text-gray-500 mb-1 ml-1">Reason</Text>
@@ -719,7 +701,6 @@ function CreateReturnModal({
               </>
             )}
 
-            {/* ---------- Summary ---------- */}
             {purchaseId && selectedItems.length > 0 && (
               <View className="bg-orange-50 rounded-2xl p-4 mb-4">
                 <View className="flex-row justify-between mb-1">
@@ -737,7 +718,6 @@ function CreateReturnModal({
               </View>
             )}
 
-            {/* ---------- Submit ---------- */}
             <TouchableOpacity
               className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 ${
                 submitting || !purchaseId || selectedItems.length === 0
@@ -773,6 +753,14 @@ export default function PurchaseReturnsScreen() {
   const [statusFilter, setStatusFilter] = useState<'all' | ReturnStatus>('all')
   const [refundFilter, setRefundFilter] = useState<'all' | RefundMethod>('all')
 
+  // Cancel-return modal state
+  const [cancelModal, setCancelModal] = useState<{
+    open: boolean
+    id: string
+    returnNumber: string
+  }>({ open: false, id: '', returnNumber: '' })
+  const [cancelReason, setCancelReason] = useState('')
+
   const {
     data: returnsData,
     isLoading,
@@ -806,46 +794,112 @@ export default function PurchaseReturnsScreen() {
 
   const [cancelReturn, { isLoading: cancelling }] = useCancelPurchaseReturnMutation()
 
-  const handleCancel = (id: string, returnNumber: string) => {
-    Alert.prompt
-      ? Alert.prompt(
-          'Cancel Return',
-          `Cancel ${returnNumber}? Please provide a reason:`,
-          [
-            { text: 'Back', style: 'cancel' },
-            {
-              text: 'Cancel Return',
-              style: 'destructive',
-              onPress: async (reason?: string) => {
-                try {
-                  await cancelReturn({ id, reason: reason || '' }).unwrap()
-                  Alert.alert('Success', 'Return cancelled')
-                  refetch()
-                } catch (err: any) {
-                  Alert.alert('Error', err?.data?.message || 'Failed to cancel return')
-                }
-              },
-            },
-          ],
-          'plain-text'
-        )
-      : Alert.alert('Cancel Return', `Are you sure you want to cancel ${returnNumber}?`, [
-          { text: 'Back', style: 'cancel' },
-          {
-            text: 'Cancel Return',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await cancelReturn({ id, reason: '' }).unwrap()
-                Alert.alert('Success', 'Return cancelled')
-                refetch()
-              } catch (err: any) {
-                Alert.alert('Error', err?.data?.message || 'Failed to cancel return')
-              }
-            },
-          },
-        ])
+  // ---------- Cancel handlers ----------
+  const promptCancel = (id: string, returnNumber: string) => {
+    setCancelReason('')
+    setCancelModal({ open: true, id, returnNumber })
   }
+
+  const confirmCancel = async () => {
+    const { id } = cancelModal
+    if (!id) return
+    try {
+      await cancelReturn({ id, reason: cancelReason || '' }).unwrap()
+      setCancelModal({ open: false, id: '', returnNumber: '' })
+      setCancelReason('')
+      Alert.alert('Success', 'Return cancelled')
+      refetch()
+    } catch (err: any) {
+      Alert.alert('Error', err?.data?.message || 'Failed to cancel return')
+    }
+  }
+
+  const closeCancelModal = () => {
+    setCancelModal({ open: false, id: '', returnNumber: '' })
+    setCancelReason('')
+  }
+
+  // ---------- Cancel Return Modal (shared between views) ----------
+  const cancelReturnModal = (
+    <Modal
+      visible={cancelModal.open}
+      animationType="slide"
+      transparent
+      onRequestClose={closeCancelModal}
+    >
+      <View className="flex-1 bg-black/50 justify-end">
+        <View className="bg-white rounded-t-3xl p-5" style={{ maxHeight: '80%' }}>
+          <View className="items-center pb-3">
+            <View className="w-10 h-1 rounded-full bg-gray-300" />
+          </View>
+
+          <View className="flex-row items-center mb-4">
+            <View className="w-10 h-10 rounded-full bg-rose-50 items-center justify-center mr-3">
+              <Ionicons name="close-circle-outline" size={20} color="#F43F5E" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-[16px] font-bold text-gray-900">Cancel Return</Text>
+              <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1}>
+                {cancelModal.returnNumber}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={closeCancelModal}
+              className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+            >
+              <Ionicons name="close" size={18} color="#111827" />
+            </TouchableOpacity>
+          </View>
+
+          <Text className="text-[12px] font-semibold text-gray-700 mb-2">Reason (optional)</Text>
+          <TextInput
+            className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[14px] text-gray-900 mb-2"
+            placeholder="e.g. Duplicate return, wrong entry"
+            placeholderTextColor="#9CA3AF"
+            value={cancelReason}
+            onChangeText={setCancelReason}
+            multiline
+            numberOfLines={3}
+            style={{ minHeight: 80, textAlignVertical: 'top' }}
+          />
+
+          <View className="bg-rose-50 border border-rose-100 rounded-xl px-4 py-3 mb-4 mt-3">
+            <Text className="text-[12px] text-rose-700">
+              Stock will be re-deducted and the supplier&apos;s balance will be restored. This
+              action cannot be undone.
+            </Text>
+          </View>
+
+          <View className="flex-row gap-3">
+            <TouchableOpacity
+              className="flex-1 items-center justify-center rounded-2xl bg-gray-100 py-4"
+              onPress={closeCancelModal}
+              disabled={cancelling}
+            >
+              <Text className="text-gray-700 text-[14px] font-semibold">Keep Return</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className={`flex-[2] flex-row items-center justify-center rounded-2xl gap-2 py-4 ${
+                cancelling ? 'bg-rose-300' : 'bg-rose-500'
+              }`}
+              onPress={confirmCancel}
+              disabled={cancelling}
+            >
+              {cancelling ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="close-circle" size={18} color="#FFFFFF" />
+                  <Text className="text-white text-[14px] font-bold">Cancel Return</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  )
 
   if (isLoading) {
     return (
@@ -864,137 +918,140 @@ export default function PurchaseReturnsScreen() {
     const isCancelled = r.status === 'cancelled'
 
     return (
-      <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
-        <View className="flex-row items-center justify-between px-5 py-3 bg-white border-b border-gray-100">
-          <TouchableOpacity
-            className="w-10 h-10 rounded-full items-center justify-center bg-gray-100"
-            onPress={() => {
-              setMode('list')
-              setSelectedId(null)
-            }}
-          >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
-          </TouchableOpacity>
-          <Text className="text-[16px] font-bold text-gray-900">Return Details</Text>
-          <View className="w-10" />
-        </View>
-
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <View className="items-center mb-6">
-            <View className="w-20 h-20 rounded-2xl bg-orange-50 items-center justify-center mb-3">
-              <Ionicons name="return-up-back-outline" size={36} color="#F97316" />
-            </View>
-            <Text className="text-[20px] font-bold text-gray-900 text-center">
-              {r.returnNumber}
-            </Text>
-            <Text className="text-[12px] text-gray-500 mt-1">{formatDate(r.createdAt)}</Text>
-            <View className="flex-row items-center gap-2 mt-2">
-              <StatusPill status={r.status} />
-              <RefundPill method={r.refundMethod} />
-            </View>
+      <>
+        <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+          <View className="flex-row items-center justify-between px-5 py-3 bg-white border-b border-gray-100">
+            <TouchableOpacity
+              className="w-10 h-10 rounded-full items-center justify-center bg-gray-100"
+              onPress={() => {
+                setMode('list')
+                setSelectedId(null)
+              }}
+            >
+              <Ionicons name="arrow-back" size={22} color="#111827" />
+            </TouchableOpacity>
+            <Text className="text-[16px] font-bold text-gray-900">Return Details</Text>
+            <View className="w-10" />
           </View>
 
-          <View className="flex-row gap-3 mb-4">
-            <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
-              <Text className="text-[11px] font-medium text-gray-500 mb-1">Total Return</Text>
-              <Text className="text-[18px] font-bold text-gray-900">
-                {formatPKR(r.totalReturnAmount)}
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+            <View className="items-center mb-6">
+              <View className="w-20 h-20 rounded-2xl bg-orange-50 items-center justify-center mb-3">
+                <Ionicons name="return-up-back-outline" size={36} color="#F97316" />
+              </View>
+              <Text className="text-[20px] font-bold text-gray-900 text-center">
+                {r.returnNumber}
               </Text>
+              <Text className="text-[12px] text-gray-500 mt-1">{formatDate(r.createdAt)}</Text>
+              <View className="flex-row items-center gap-2 mt-2">
+                <StatusPill status={r.status} />
+                <RefundPill method={r.refundMethod} />
+              </View>
             </View>
-            <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
-              <Text className="text-[11px] font-medium text-gray-500 mb-1">Credit Applied</Text>
-              <Text className="text-[18px] font-bold text-blue-600">
-                {formatPKR(r.creditAdjustment)}
-              </Text>
-            </View>
-          </View>
 
-          {r.cashRefundReceived > 0 && (
-            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-[13px] text-gray-600">Cash Refund Received</Text>
-                <Text className="text-[15px] font-bold text-emerald-600">
-                  {formatPKR(r.cashRefundReceived)}
+            <View className="flex-row gap-3 mb-4">
+              <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
+                <Text className="text-[11px] font-medium text-gray-500 mb-1">Total Return</Text>
+                <Text className="text-[18px] font-bold text-gray-900">
+                  {formatPKR(r.totalReturnAmount)}
+                </Text>
+              </View>
+              <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
+                <Text className="text-[11px] font-medium text-gray-500 mb-1">Credit Applied</Text>
+                <Text className="text-[18px] font-bold text-blue-600">
+                  {formatPKR(r.creditAdjustment)}
                 </Text>
               </View>
             </View>
-          )}
 
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">Reference</Text>
-            <InfoRow icon="document-text-outline" label="Invoice #" value={invoiceNumberOf(r)} />
-            <InfoRow icon="person-outline" label="Supplier" value={supplierNameOf(r)} />
-            <InfoRow icon="phone-portrait-outline" label="Phone" value={r.supplierPhone || '—'} />
-            <InfoRow
-              icon="cube-outline"
-              label="Restocked"
-              value={r.restock ? 'Yes' : 'No'}
-              isLast
-            />
-          </View>
-
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">
-              Items ({r.items.length})
-            </Text>
-            {r.items.map((it, idx) => (
-              <View
-                key={idx}
-                className={`py-3 ${idx !== r.items.length - 1 ? 'border-b border-gray-100' : ''}`}
-              >
-                <View className="flex-row items-center justify-between mb-1">
-                  <Text
-                    className="text-[13px] font-semibold text-gray-900 flex-1"
-                    numberOfLines={1}
-                  >
-                    {it.name}
-                  </Text>
-                  <Text className="text-[13px] font-bold text-gray-900 ml-2">
-                    {formatPKR(it.subtotal)}
+            {r.cashRefundReceived > 0 && (
+              <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[13px] text-gray-600">Cash Refund Received</Text>
+                  <Text className="text-[15px] font-bold text-emerald-600">
+                    {formatPKR(r.cashRefundReceived)}
                   </Text>
                 </View>
-                <Text className="text-[11px] text-gray-500">
-                  {it.quantity} × {formatPKR(it.price)}
-                  {it.sku ? `  ·  ${it.sku}` : ''}
-                </Text>
               </View>
-            ))}
-          </View>
+            )}
 
-          {(r.reason || r.notes) && (
             <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-              <Text className="text-[13px] font-bold text-gray-900 mb-2">
-                {r.reason ? 'Reason' : 'Notes'}
-              </Text>
-              {r.reason ? (
-                <Text className="text-[13px] text-gray-700 leading-5 mb-2">{r.reason}</Text>
-              ) : null}
-              {r.notes ? (
-                <Text className="text-[13px] text-gray-600 leading-5">{r.notes}</Text>
-              ) : null}
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">Reference</Text>
+              <InfoRow icon="document-text-outline" label="Invoice #" value={invoiceNumberOf(r)} />
+              <InfoRow icon="person-outline" label="Supplier" value={supplierNameOf(r)} />
+              <InfoRow icon="phone-portrait-outline" label="Phone" value={r.supplierPhone || '—'} />
+              <InfoRow
+                icon="cube-outline"
+                label="Restocked"
+                value={r.restock ? 'Yes' : 'No'}
+                isLast
+              />
             </View>
-          )}
 
-          {!isCancelled && (
-            <TouchableOpacity
-              className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-2 border ${
-                cancelling ? 'bg-rose-100 border-rose-200' : 'bg-rose-50 border-rose-100'
-              }`}
-              onPress={() => handleCancel(r._id, r.returnNumber)}
-              disabled={cancelling}
-            >
-              {cancelling ? (
-                <ActivityIndicator size="small" color="#F43F5E" />
-              ) : (
-                <>
-                  <Ionicons name="close-circle-outline" size={18} color="#F43F5E" />
-                  <Text className="text-rose-600 text-base font-semibold">Cancel Return</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </SafeAreaView>
+            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">
+                Items ({r.items.length})
+              </Text>
+              {r.items.map((it, idx) => (
+                <View
+                  key={idx}
+                  className={`py-3 ${idx !== r.items.length - 1 ? 'border-b border-gray-100' : ''}`}
+                >
+                  <View className="flex-row items-center justify-between mb-1">
+                    <Text
+                      className="text-[13px] font-semibold text-gray-900 flex-1"
+                      numberOfLines={1}
+                    >
+                      {it.name}
+                    </Text>
+                    <Text className="text-[13px] font-bold text-gray-900 ml-2">
+                      {formatPKR(it.subtotal)}
+                    </Text>
+                  </View>
+                  <Text className="text-[11px] text-gray-500">
+                    {it.quantity} × {formatPKR(it.price)}
+                    {it.sku ? `  ·  ${it.sku}` : ''}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {(r.reason || r.notes) && (
+              <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+                <Text className="text-[13px] font-bold text-gray-900 mb-2">
+                  {r.reason ? 'Reason' : 'Notes'}
+                </Text>
+                {r.reason ? (
+                  <Text className="text-[13px] text-gray-700 leading-5 mb-2">{r.reason}</Text>
+                ) : null}
+                {r.notes ? (
+                  <Text className="text-[13px] text-gray-600 leading-5">{r.notes}</Text>
+                ) : null}
+              </View>
+            )}
+
+            {!isCancelled && (
+              <TouchableOpacity
+                className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-2 border ${
+                  cancelling ? 'bg-rose-100 border-rose-200' : 'bg-rose-50 border-rose-100'
+                }`}
+                onPress={() => promptCancel(r._id, r.returnNumber)}
+                disabled={cancelling}
+              >
+                {cancelling ? (
+                  <ActivityIndicator size="small" color="#F43F5E" />
+                ) : (
+                  <>
+                    <Ionicons name="close-circle-outline" size={18} color="#F43F5E" />
+                    <Text className="text-rose-600 text-base font-semibold">Cancel Return</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+        {cancelReturnModal}
+      </>
     )
   }
 
@@ -1016,101 +1073,106 @@ export default function PurchaseReturnsScreen() {
     .reduce((sum, r) => sum + (r.totalReturnAmount || 0), 0)
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
-      <View className="px-5 pt-4 pb-3 bg-white">
-        <View className="flex-row items-center justify-between mb-3">
-          <View className="flex-1">
-            <Text className="text-[24px] font-bold text-gray-900">Purchase Returns</Text>
-            <View className="flex-row items-center mt-1">
-              <Text className="text-[12px] text-gray-500">{returns.length} total</Text>
-              {totalReturned > 0 && (
-                <>
-                  <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
-                  <View className="flex-row items-center bg-orange-50 px-2 py-0.5 rounded-full">
-                    <Ionicons name="return-up-back" size={10} color="#F97316" />
-                    <Text className="text-[11px] font-semibold text-orange-700 ml-1">
-                      {formatPKR(totalReturned)} returned
-                    </Text>
-                  </View>
-                </>
-              )}
+    <>
+      <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+        <View className="px-5 pt-4 pb-3 bg-white">
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="flex-1">
+              <Text className="text-[24px] font-bold text-gray-900">Purchase Returns</Text>
+              <View className="flex-row items-center mt-1">
+                <Text className="text-[12px] text-gray-500">{returns.length} total</Text>
+                {totalReturned > 0 && (
+                  <>
+                    <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
+                    <View className="flex-row items-center bg-orange-50 px-2 py-0.5 rounded-full">
+                      <Ionicons name="return-up-back" size={10} color="#F97316" />
+                      <Text className="text-[11px] font-semibold text-orange-700 ml-1">
+                        {formatPKR(totalReturned)} returned
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </View>
             </View>
+
+            <TouchableOpacity
+              className="flex-row items-center bg-orange-500 pl-3 pr-4 h-11 rounded-full"
+              onPress={() => setMode('add')}
+            >
+              <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+              </View>
+              <Text className="text-white text-[13px] font-bold">New Return</Text>
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            className="flex-row items-center bg-orange-500 pl-3 pr-4 h-11 rounded-full"
-            onPress={() => setMode('add')}
-          >
-            <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
-              <Ionicons name="add" size={18} color="#FFFFFF" />
-            </View>
-            <Text className="text-white text-[13px] font-bold">New Return</Text>
-          </TouchableOpacity>
-        </View>
+          <View className="mb-3">
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by return, invoice, supplier"
+            />
+          </View>
 
-        <View className="mb-3">
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search by return, invoice, supplier"
-          />
-        </View>
+          <View className="mb-2">
+            <FilterChips
+              options={statusOptions}
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as any)}
+              allLabel="All Status"
+            />
+          </View>
 
-        <View className="mb-2">
           <FilterChips
-            options={statusOptions}
-            value={statusFilter}
-            onChange={(v) => setStatusFilter(v as any)}
-            allLabel="All Status"
+            options={refundOptions}
+            value={refundFilter}
+            onChange={(v) => setRefundFilter(v as any)}
+            allLabel="All Refund Types"
           />
         </View>
 
-        <FilterChips
-          options={refundOptions}
-          value={refundFilter}
-          onChange={(v) => setRefundFilter(v as any)}
-          allLabel="All Refund Types"
-        />
-      </View>
+        <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
+          <Text className="text-[12px] text-gray-500">
+            {returns.length} result{returns.length !== 1 ? 's' : ''}
+          </Text>
+        </View>
 
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
-        <Text className="text-[12px] text-gray-500">
-          {returns.length} result{returns.length !== 1 ? 's' : ''}
-        </Text>
-      </View>
-
-      <FlatList<PurchaseReturn>
-        data={returns}
-        keyExtractor={(item) => item._id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={isFetching || searching} onRefresh={refetch} />}
-        renderItem={({ item }) => (
-          <ReturnCard
-            item={item}
-            onPress={() => {
-              setSelectedId(item._id)
-              setMode('details')
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View className="items-center justify-center py-16">
-            <View className="w-14 h-14 rounded-2xl bg-gray-100 items-center justify-center mb-3">
-              <Ionicons name="return-up-back-outline" size={24} color="#9CA3AF" />
+        <FlatList<PurchaseReturn>
+          data={returns}
+          keyExtractor={(item) => item._id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+          refreshControl={
+            <RefreshControl refreshing={isFetching || searching} onRefresh={refetch} />
+          }
+          renderItem={({ item }) => (
+            <ReturnCard
+              item={item}
+              onPress={() => {
+                setSelectedId(item._id)
+                setMode('details')
+              }}
+            />
+          )}
+          ListEmptyComponent={
+            <View className="items-center justify-center py-16">
+              <View className="w-14 h-14 rounded-2xl bg-gray-100 items-center justify-center mb-3">
+                <Ionicons name="return-up-back-outline" size={24} color="#9CA3AF" />
+              </View>
+              <Text className="text-[14px] font-semibold text-gray-900">No purchase returns</Text>
+              <Text className="text-[12px] text-gray-500 mt-1">
+                Returns you record will show up here
+              </Text>
             </View>
-            <Text className="text-[14px] font-semibold text-gray-900">No purchase returns</Text>
-            <Text className="text-[12px] text-gray-500 mt-1">
-              Returns you record will show up here
-            </Text>
-          </View>
-        }
-      />
+          }
+        />
 
-      <CreateReturnModal
-        visible={mode === 'add'}
-        onClose={() => setMode('list')}
-        onCreated={() => refetch()}
-      />
-    </SafeAreaView>
+        <CreateReturnModal
+          visible={mode === 'add'}
+          onClose={() => setMode('list')}
+          onCreated={() => refetch()}
+        />
+      </SafeAreaView>
+      {cancelReturnModal}
+    </>
   )
 }

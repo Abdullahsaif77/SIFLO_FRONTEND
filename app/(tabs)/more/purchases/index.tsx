@@ -28,10 +28,10 @@ import { useGetProductsQuery } from '../../../../store/api/ProductsApi'
 
 // ---------- Theme ----------
 const THEME = {
-  primary: '#6366F1', // indigo-500
-  primaryDark: '#4F46E5', // indigo-600
-  primarySoft: '#E0E7FF', // indigo-100
-  primaryTint: '#EEF2FF', // indigo-50
+  primary: '#6366F1',
+  primaryDark: '#4F46E5',
+  primarySoft: '#E0E7FF',
+  primaryTint: '#EEF2FF',
 }
 
 // ---------- Types ----------
@@ -46,6 +46,7 @@ type SupplierRef = {
   email?: string
   address?: string
   company?: string
+  currentBalance?: number
 }
 
 type PurchaseItem = {
@@ -120,7 +121,7 @@ function num(v: string | number): number {
   return Number.isFinite(n) ? n : 0
 }
 
-// ---------- Badges (semantic colors — unchanged) ----------
+// ---------- Badges ----------
 function PaymentBadge({ status }: { status: PaymentStatus }) {
   const tone =
     status === 'paid'
@@ -193,9 +194,9 @@ function PurchaseCard({ purchase, onPress }: { purchase: Purchase; onPress: () =
       <View className="flex-row items-center gap-2">
         <PaymentBadge status={purchase.paymentStatus} />
         {isCancelled && <StatusBadge status="cancelled" />}
-        {purchase.remainingAmount > 0 && (
+        {purchase.remainingAmount > 0 && !isCancelled && (
           <Text className="text-[11px] text-rose-600 font-semibold">
-            Due {formatPKR(purchase.remainingAmount)}
+            Invoice due {formatPKR(purchase.remainingAmount)}
           </Text>
         )}
       </View>
@@ -304,7 +305,7 @@ function InfoRow({
 }
 
 // ================================================================
-// CREATE PURCHASE FORM (Modal)
+// CREATE PURCHASE MODAL  (unchanged)
 // ================================================================
 function CreatePurchaseModal({
   visible,
@@ -328,7 +329,6 @@ function CreatePurchaseModal({
   const suppliers = suppliersData?.suppliers || suppliersData || []
   const products = productsData?.products || productsData || []
 
-  // Key counter — monotonic, no Date.now() in render
   const [keyCounter, setKeyCounter] = useState(0)
   const nextKey = () => {
     const next = keyCounter + 1
@@ -515,7 +515,6 @@ function CreatePurchaseModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
           >
-            {/* ---------- Supplier ---------- */}
             <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2">
               Supplier *
             </Text>
@@ -561,6 +560,7 @@ function CreatePurchaseModal({
                   <ScrollView style={{ maxHeight: 220 }}>
                     {suppliers.map((s: any, i: number) => {
                       const isSel = s._id === supplierId
+                      const bal = Number(s.currentBalance || 0)
                       return (
                         <TouchableOpacity
                           key={s._id}
@@ -577,13 +577,26 @@ function CreatePurchaseModal({
                             })
                           }}
                         >
-                          <Text
-                            className={`text-[14px] ${
-                              isSel ? 'text-indigo-600 font-semibold' : 'text-gray-900'
-                            }`}
-                          >
-                            {s.name}
-                          </Text>
+                          <View className="flex-row items-center justify-between">
+                            <Text
+                              className={`text-[14px] flex-1 ${
+                                isSel ? 'text-indigo-600 font-semibold' : 'text-gray-900'
+                              }`}
+                              numberOfLines={1}
+                            >
+                              {s.name}
+                            </Text>
+                            {bal !== 0 && (
+                              <Text
+                                className={`text-[11px] font-semibold ml-2 ${
+                                  bal > 0 ? 'text-rose-600' : 'text-emerald-600'
+                                }`}
+                              >
+                                {bal > 0 ? 'Owe ' : 'Adv '}
+                                {formatPKR(Math.abs(bal))}
+                              </Text>
+                            )}
+                          </View>
                           {s.phone ? (
                             <Text className="text-[11px] text-gray-500 mt-0.5">{s.phone}</Text>
                           ) : null}
@@ -595,7 +608,6 @@ function CreatePurchaseModal({
               </View>
             )}
 
-            {/* ---------- Items ---------- */}
             <View className="flex-row items-center justify-between mb-2 mt-2">
               <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider">
                 Items *
@@ -694,7 +706,6 @@ function CreatePurchaseModal({
               </View>
             ))}
 
-            {/* ---------- Discount + Tax ---------- */}
             <View className="flex-row gap-2 mb-3">
               <View className="flex-1">
                 <Text className="text-[10px] text-gray-500 mb-1 ml-1">Discount</Text>
@@ -739,7 +750,6 @@ function CreatePurchaseModal({
               </View>
             </View>
 
-            {/* ---------- Payment Method ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Payment Method</Text>
             <ScrollView
               horizontal
@@ -769,7 +779,6 @@ function CreatePurchaseModal({
               })}
             </ScrollView>
 
-            {/* ---------- Paid Amount ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Paid Amount (Rs)</Text>
             <View className="flex-row mb-1">
               <TextInput
@@ -795,7 +804,6 @@ function CreatePurchaseModal({
               <View className="mb-3" />
             )}
 
-            {/* ---------- Notes ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Notes</Text>
             <TextInput
               className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-[13px] text-gray-900 mb-4"
@@ -806,7 +814,6 @@ function CreatePurchaseModal({
               multiline
             />
 
-            {/* ---------- Totals summary ---------- */}
             <View className="bg-indigo-50 rounded-2xl p-4 mb-4">
               <View className="flex-row justify-between mb-1.5">
                 <Text className="text-[12px] text-gray-600">Subtotal</Text>
@@ -847,7 +854,6 @@ function CreatePurchaseModal({
               </View>
             </View>
 
-            {/* ---------- Submit ---------- */}
             <TouchableOpacity
               className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 ${
                 submitting ? 'bg-indigo-300' : 'bg-indigo-500'
@@ -868,7 +874,6 @@ function CreatePurchaseModal({
         </View>
       </View>
 
-      {/* ---------- Product Picker Sub-Modal ---------- */}
       <Modal
         visible={pickerFor !== null}
         animationType="slide"
@@ -987,12 +992,19 @@ export default function PurchasesScreen() {
     skip: query.trim().length === 0,
   })
 
+  // Suppliers query — for accurate "total due" (ledger source of truth)
+  const { data: suppliersData, refetch: refetchSuppliers } = useGetSuppliersQuery({
+    limit: 500,
+  })
+
   const purchases: Purchase[] = useMemo(() => {
     if (query.trim()) {
       return searchData?.purchases || []
     }
     return purchasesData?.purchases || []
   }, [query, searchData, purchasesData])
+
+  const suppliers = useMemo(() => suppliersData?.suppliers || suppliersData || [], [suppliersData])
 
   const { data: singleData } = useGetPurchaseQuery(selectedId!, {
     skip: !selectedId,
@@ -1006,6 +1018,16 @@ export default function PurchasesScreen() {
   }, [singleData, purchases, selectedId, query])
 
   const [cancelPurchase, { isLoading: cancelling }] = useCancelPurchaseMutation()
+
+  // Ledger-based total due (source of truth)
+  const totalDue = useMemo(
+    () =>
+      suppliers.reduce(
+        (sum: number, s: any) => sum + Math.max(0, Number(s.currentBalance || 0)),
+        0
+      ),
+    [suppliers]
+  )
 
   const handleCancel = (id: string, invoiceNumber: string) => {
     Alert.prompt
@@ -1022,6 +1044,7 @@ export default function PurchasesScreen() {
                   await cancelPurchase({ id, reason: reason || '' }).unwrap()
                   Alert.alert('Success', 'Purchase cancelled')
                   refetch()
+                  refetchSuppliers()
                 } catch (err: any) {
                   Alert.alert('Error', err?.data?.message || 'Failed to cancel purchase')
                 }
@@ -1040,12 +1063,18 @@ export default function PurchasesScreen() {
                 await cancelPurchase({ id, reason: '' }).unwrap()
                 Alert.alert('Success', 'Purchase cancelled')
                 refetch()
+                refetchSuppliers()
               } catch (err: any) {
                 Alert.alert('Error', err?.data?.message || 'Failed to cancel purchase')
               }
             },
           },
         ])
+  }
+
+  const handleRefresh = () => {
+    refetch()
+    refetchSuppliers()
   }
 
   if (isLoading) {
@@ -1063,6 +1092,12 @@ export default function PurchasesScreen() {
   if (mode === 'details' && selectedPurchase) {
     const p = selectedPurchase
     const isCancelled = p.status === 'cancelled'
+
+    // Look up the supplier's true balance for the "Supplier balance" row
+    const supplierBalance =
+      typeof p.supplier === 'object' && p.supplier
+        ? (suppliers.find((s: any) => s._id === (p.supplier as any)._id)?.currentBalance ?? 0)
+        : 0
 
     return (
       <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
@@ -1174,10 +1209,19 @@ export default function PurchasesScreen() {
             <InfoRow icon="cash-outline" label="Paid" value={formatPKR(p.paidAmount)} />
             <InfoRow
               icon="wallet-outline"
-              label="Remaining"
+              label="Invoice Remaining"
               value={formatPKR(p.remainingAmount)}
-              isLast
             />
+            {typeof p.supplier === 'object' && p.supplier ? (
+              <InfoRow
+                icon="business-outline"
+                label="Supplier Balance"
+                value={formatPKR(supplierBalance)}
+                isLast
+              />
+            ) : (
+              <InfoRow icon="business-outline" label="Supplier Balance" value="—" isLast />
+            )}
           </View>
 
           {p.notes ? (
@@ -1223,10 +1267,6 @@ export default function PurchasesScreen() {
     { key: 'completed', label: 'Completed' },
     { key: 'cancelled', label: 'Cancelled' },
   ]
-
-  const totalDue = purchases
-    .filter((p) => p.status === 'completed')
-    .reduce((sum, p) => sum + (p.remainingAmount || 0), 0)
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
@@ -1296,7 +1336,9 @@ export default function PurchasesScreen() {
         data={purchases}
         keyExtractor={(item) => item._id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={isFetching || searching} onRefresh={refetch} />}
+        refreshControl={
+          <RefreshControl refreshing={isFetching || searching} onRefresh={handleRefresh} />
+        }
         renderItem={({ item }) => (
           <PurchaseCard
             purchase={item}
@@ -1322,6 +1364,7 @@ export default function PurchasesScreen() {
         onClose={() => setMode('list')}
         onCreated={() => {
           refetch()
+          refetchSuppliers()
         }}
       />
     </SafeAreaView>
