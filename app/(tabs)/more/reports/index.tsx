@@ -167,9 +167,6 @@ function useCountUp(target: number, duration = 800) {
   const [value, setValue] = useState(0)
 
   useEffect(() => {
-    // Plain local variable — not a ref, not state.
-    // Its lifetime is one effect run, and the cleanup closure
-    // captures the same variable, so cancel works correctly.
     let animId: number | null = null
     const start = Date.now()
 
@@ -891,8 +888,8 @@ function OverviewSection({ range }: { range: RangeParams }) {
     )
   }
 
-  const totals = dash?.totals || {}
   const today = dash?.today || {}
+  const accounts = dash?.accounts || {}
   const revenue = profit?.revenue || 0
   const cogs = profit?.cogs || 0
   const expenses = profit?.expenses || 0
@@ -963,7 +960,7 @@ function OverviewSection({ range }: { range: RangeParams }) {
       <View className="px-5 flex-row gap-3">
         <StatTile
           label="Sales"
-          value={formatShort(today.sales?.total || 0)}
+          value={formatShort(today.sales?.revenue || 0)}
           sub={`${today.sales?.count || 0} orders`}
           icon="cart-outline"
           tone="success"
@@ -983,7 +980,7 @@ function OverviewSection({ range }: { range: RangeParams }) {
       <View className="px-5 flex-row gap-3 mb-6">
         <StatTile
           label="Receivable"
-          value={formatShort(totals.receivables || 0)}
+          value={formatShort(accounts.receivables || 0)}
           sub="Customers owe"
           icon="arrow-down-outline"
           tone="warning"
@@ -991,7 +988,7 @@ function OverviewSection({ range }: { range: RangeParams }) {
         />
         <StatTile
           label="Payable"
-          value={formatShort(totals.payables || 0)}
+          value={formatShort(accounts.payables || 0)}
           sub="You owe"
           icon="arrow-up-outline"
           tone="rose"

@@ -1,4 +1,3 @@
-// app/(tabs)/more/suppliers/ledger.tsx
 import React, { useMemo, useState } from 'react'
 import {
   View,
@@ -31,7 +30,6 @@ import {
   useGetSupplierPurchaseHistoryQuery,
   useGetSupplierReturnsQuery,
   type SupplierLedgerEntry,
-  type SupplierLedgerEntryType,
 } from '../../../../store/api/supplierLedgerApi'
 
 // ================================================================
@@ -63,15 +61,31 @@ const T = {
 }
 
 // ================================================================
-// TRANSACTION META (supplier version)
+// TRANSACTION META
 // ================================================================
+type SupplierTxType =
+  | 'opening'
+  | 'purchase'
+  | 'payment'
+  | 'return'
+  | 'purchase_return'
+  | 'adjustment'
+  | 'discount'
+  | 'refund'
+
 const TX_META: Record<
-  SupplierLedgerEntryType,
+  SupplierTxType,
   { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }
 > = {
   opening: { label: 'Opening', icon: 'flag-outline', color: '#6366F1', bg: '#EEF2FF' },
   purchase: { label: 'Purchase', icon: 'bag-add-outline', color: '#EF4444', bg: '#FEF2F2' },
   payment: { label: 'Payment', icon: 'cash-outline', color: '#10B981', bg: '#ECFDF5' },
+  return: {
+    label: 'Purchase Return',
+    icon: 'return-up-back-outline',
+    color: '#F97316',
+    bg: '#FFF7ED',
+  },
   purchase_return: {
     label: 'Purchase Return',
     icon: 'return-up-back-outline',
@@ -118,14 +132,21 @@ function formatTime(d?: string | null) {
   return new Date(d).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })
 }
 
+// Prefer Mongoose-managed createdAt — backend guarantees it exists.
+function entryDisplayDate(entry: any): string | null {
+  if (!entry) return null
+  return entry.createdAt || entry.transactionDate || null
+}
+
 function isReversalAdjustment(entry: any): boolean {
+  // Backend marks reversals as: type='adjustment' + referenceId != null
   return entry?.type === 'adjustment' && entry?.referenceId != null
 }
 
 function ledgerLabel(entry: any): string {
   if (isReversalAdjustment(entry)) return 'Undo Payment'
   if (entry?.type === 'adjustment') return 'Adjustment'
-  return TX_META[entry?.type as SupplierLedgerEntryType]?.label || 'Entry'
+  return TX_META[entry?.type as SupplierTxType]?.label || 'Entry'
 }
 
 // ================================================================
@@ -173,7 +194,7 @@ function SupplierRow({ supplier, onPress }: { supplier: any; onPress: () => void
 // LEDGER ROW
 // ================================================================
 function LedgerRow({ entry, onPress }: { entry: SupplierLedgerEntry; onPress: () => void }) {
-  const meta = TX_META[entry.type] || TX_META.adjustment
+  const meta = TX_META[entry.type as SupplierTxType] || TX_META.adjustment
   const isDebit = entry.direction === 'debit'
   const reversal = isReversalAdjustment(entry)
 
@@ -181,6 +202,8 @@ function LedgerRow({ entry, onPress }: { entry: SupplierLedgerEntry; onPress: ()
   const iconColor = reversal ? '#F97316' : meta.color
   const iconBg = reversal ? '#FFF7ED' : meta.bg
   const label = ledgerLabel(entry)
+
+  const displayDate = entryDisplayDate(entry)
 
   return (
     <TouchableOpacity
@@ -199,7 +222,7 @@ function LedgerRow({ entry, onPress }: { entry: SupplierLedgerEntry; onPress: ()
           {label}
         </Text>
         <Text className="text-[10px] mt-0.5" style={{ color: T.textMuted }} numberOfLines={1}>
-          {formatDate(entry.transactionDate)} · {formatTime(entry.transactionDate)}
+          {formatDate(displayDate)} · {formatTime(displayDate)}
           {entry.reference ? ` · ${entry.reference}` : ''}
         </Text>
       </View>
@@ -437,7 +460,7 @@ function EntryDetailSheet({
   onClose: () => void
 }) {
   if (!entry) return null
-  const meta = TX_META[entry.type] || TX_META.adjustment
+  const meta = TX_META[entry.type as SupplierTxType] || TX_META.adjustment
   const isDebit = entry.direction === 'debit'
   const reversal = isReversalAdjustment(entry)
 
@@ -445,6 +468,8 @@ function EntryDetailSheet({
   const iconColor = reversal ? '#F97316' : meta.color
   const iconBg = reversal ? '#FFF7ED' : meta.bg
   const label = ledgerLabel(entry)
+
+  const displayDate = entryDisplayDate(entry)
 
   return (
     <Modal visible={!!entry} animationType="slide" transparent onRequestClose={onClose}>
@@ -484,7 +509,7 @@ function EntryDetailSheet({
                 {formatPKR(entry.amount)}
               </Text>
               <Text className="text-[12px] mt-1" style={{ color: T.textSoft }}>
-                {formatDate(entry.transactionDate)} · {formatTime(entry.transactionDate)}
+                {formatDate(displayDate)} · {formatTime(displayDate)}
               </Text>
             </View>
 
@@ -548,7 +573,7 @@ type DetailTab = 'ledger' | 'purchases' | 'payments' | 'returns'
 
 function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBack: () => void }) {
   const [tab, setTab] = useState<DetailTab>('ledger')
-  const [typeFilter, setTypeFilter] = useState<SupplierLedgerEntryType | 'all'>('all')
+  const [typeFilter, setTypeFilter] = useState<SupplierTxType | 'all'>('all')
   const [rangeDays, setRangeDays] = useState<30 | 90 | 365 | 0>(30)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [selectedEntry, setSelectedEntry] = useState<SupplierLedgerEntry | null>(null)
@@ -608,7 +633,10 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
 
   const [undoPayment] = useUndoSupplierPaymentMutation()
 
-  const summary = summaryData?.summary
+  // ✅ Summary API returns flat shape: { currentBalance, totalPurchases, ... }
+  //    Do NOT read `summaryData?.summary` — that key doesn't exist.
+  const summary = summaryData || undefined
+
   const entries = ledgerData?.entries || []
   const purchases = purchasesData?.purchases || purchasesData?.entries || []
   const payments = paymentsData?.payments || []
@@ -744,7 +772,7 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                   Purchases
                 </Text>
                 <Text className="text-[14px] font-bold mt-1" style={{ color: '#FFF' }}>
-                  {formatShort(summary?.totalPurchases || 0)}
+                  {formatShort(summary?.totalPurchases ?? 0)}
                 </Text>
               </View>
               <View className="flex-1">
@@ -752,7 +780,7 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                   Payments
                 </Text>
                 <Text className="text-[14px] font-bold mt-1" style={{ color: '#FFF' }}>
-                  {formatShort(summary?.totalPayments || 0)}
+                  {formatShort(summary?.totalPayments ?? 0)}
                 </Text>
               </View>
               <View className="flex-1">
@@ -760,7 +788,12 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                   Closing
                 </Text>
                 <Text className="text-[14px] font-bold mt-1" style={{ color: '#FFF' }}>
-                  {formatShort(summary?.closingBalance || 0)}
+                  {formatShort(
+                    summary?.closingBalance ??
+                      summary?.currentBalance ??
+                      supplier?.currentBalance ??
+                      0
+                  )}
                 </Text>
               </View>
             </View>
@@ -837,8 +870,8 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                 />
                 <FilterPill
                   label="Returns"
-                  active={typeFilter === 'purchase_return'}
-                  onPress={() => setTypeFilter('purchase_return')}
+                  active={typeFilter === 'return'}
+                  onPress={() => setTypeFilter('return')}
                 />
                 <FilterPill
                   label="Adjustments"
@@ -905,11 +938,9 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
             ) : (
               <View className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
                 {purchases.map((p: any) => {
-                  const amount = Number(
-                    p.amount ?? p.credit ?? p.debit ?? p.grandTotal ?? p.total ?? 0
-                  )
+                  const amount = Number(p.amount ?? 0)
                   const ref = p.reference || p.invoiceNumber
-                  const dateStr = p.transactionDate || p.createdAt || p.purchaseDate
+                  const dateStr = entryDisplayDate(p)
                   return (
                     <View
                       key={p._id}
@@ -926,7 +957,7 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                           {formatPKR(amount)}
                         </Text>
                         <Text className="text-[10px] mt-0.5" style={{ color: T.textMuted }}>
-                          {formatDate(dateStr)}
+                          {formatDate(dateStr)} · {formatTime(dateStr)}
                           {ref ? ` · ${ref}` : ''}
                         </Text>
                       </View>
@@ -963,11 +994,11 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
             ) : (
               <View className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
                 {payments.map((p: any) => {
-                  // Reversal entries come back as type "adjustment" with a referenceId.
-                  const reversal = p.type === 'adjustment' || p.direction === 'credit'
-                  const amount = Number(p.amount ?? p.debit ?? p.credit ?? 0)
+                  // Backend marks reversals as type='adjustment' with referenceId set.
+                  const reversal = isReversalAdjustment(p)
+                  const amount = Number(p.amount ?? 0)
                   const method = p.paymentMethod || p.method
-                  const dateStr = p.paymentDate || p.transactionDate || p.createdAt
+                  const dateStr = entryDisplayDate(p)
 
                   return (
                     <View
@@ -996,7 +1027,7 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                         </Text>
                         <Text className="text-[10px] mt-0.5" style={{ color: T.textMuted }}>
                           {reversal ? 'Reversal · ' : ''}
-                          {formatDate(dateStr)}
+                          {formatDate(dateStr)} · {formatTime(dateStr)}
                           {method ? ` · ${method}` : ''}
                           {p.reference ? ` · ${p.reference}` : ''}
                         </Text>
@@ -1045,11 +1076,9 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
             ) : (
               <View className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
                 {returns.map((r: any) => {
-                  const amount = Number(
-                    r.amount ?? r.debit ?? r.credit ?? r.totalReturnAmount ?? r.total ?? 0
-                  )
+                  const amount = Number(r.amount ?? 0)
                   const ref = r.reference || r.returnNumber
-                  const dateStr = r.transactionDate || r.createdAt || r.returnDate
+                  const dateStr = entryDisplayDate(r)
                   return (
                     <View
                       key={r._id}
@@ -1066,7 +1095,7 @@ function SupplierLedgerDetail({ supplierId, onBack }: { supplierId: string; onBa
                           {formatPKR(amount)}
                         </Text>
                         <Text className="text-[10px] mt-0.5" style={{ color: T.textMuted }}>
-                          {formatDate(dateStr)}
+                          {formatDate(dateStr)} · {formatTime(dateStr)}
                           {ref ? ` · ${ref}` : ''}
                         </Text>
                       </View>

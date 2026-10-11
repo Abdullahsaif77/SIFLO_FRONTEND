@@ -130,10 +130,14 @@ function getUsername(user: any): string {
 }
 
 // ---------- Transaction meta ----------
-const TX_META: Record<
-  CashTransactionType,
-  { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }
-> = {
+type TxMeta = {
+  label: string
+  icon: keyof typeof Ionicons.glyphMap
+  color: string
+  bg: string
+}
+
+const TX_META: Record<CashTransactionType, TxMeta> = {
   opening: { label: 'Opening', icon: 'play-circle-outline', color: '#0EA5E9', bg: 'bg-sky-50' },
   closing: { label: 'Closing', icon: 'stop-circle-outline', color: '#6366F1', bg: 'bg-indigo-50' },
   sale: { label: 'Sale', icon: 'cart-outline', color: '#10B981', bg: 'bg-emerald-50' },
@@ -168,6 +172,19 @@ const TX_META: Record<
     color: '#F43F5E',
     bg: 'bg-rose-50',
   },
+}
+
+// Fallback for unknown / missing transaction types coming from the backend.
+const TX_META_FALLBACK: TxMeta = {
+  label: 'Transaction',
+  icon: 'ellipse-outline',
+  color: '#6B7280',
+  bg: 'bg-gray-100',
+}
+
+function getTxMeta(type: CashTransactionType | string | undefined | null): TxMeta {
+  if (!type) return TX_META_FALLBACK
+  return TX_META[type as CashTransactionType] ?? TX_META_FALLBACK
 }
 
 // ================================================================
@@ -232,7 +249,7 @@ function TransactionDetailSheet({ txId, onClose }: { txId: string | null; onClos
           ) : (
             <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
               {(() => {
-                const meta = TX_META[tx.type]
+                const meta = getTxMeta(tx.type)
                 return (
                   <>
                     <View className="items-center mb-6">
@@ -438,11 +455,6 @@ function OpenSessionModal({
 
 // ================================================================
 // CLOSE SESSION MODAL
-// ================================================================
-// NOTE: The parent passes a `key` that changes with the session ID,
-// so this component remounts whenever a different session is opened.
-// That means useState's lazy initializer can seed `actualCash` from
-// props without needing a useEffect to sync state.
 // ================================================================
 function CloseSessionModal({
   visible,
@@ -983,7 +995,7 @@ function SessionDetailView({
             </Text>
           ) : (
             sessionTx.map((t, i) => {
-              const meta = TX_META[t.type]
+              const meta = getTxMeta(t.type)
               return (
                 <View
                   key={t._id}
@@ -1435,7 +1447,7 @@ export default function CashManagementScreen() {
           ) : (
             <View className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
               {transactions.slice(0, txSearch.trim() ? 20 : 12).map((t, i, arr) => {
-                const meta = TX_META[t.type]
+                const meta = getTxMeta(t.type)
                 return (
                   <TouchableOpacity
                     key={t._id}
@@ -1584,11 +1596,6 @@ export default function CashManagementScreen() {
         onClose={() => setOpenModal(false)}
         lastCash={lastClosedCash}
       />
-      {/*
-        Keyed by session ID so it remounts when a different session opens.
-        This lets the useState lazy initializer seed the input from props
-        without needing a useEffect to sync state.
-      */}
       <CloseSessionModal
         key={currentSession?._id || 'no-session'}
         visible={closeModal}

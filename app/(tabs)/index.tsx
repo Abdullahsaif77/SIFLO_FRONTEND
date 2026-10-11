@@ -87,13 +87,14 @@ export default function DashboardScreen(): React.JSX.Element {
     return dashboardData?.all
   }, [range, dashboardData])
 
-  const rangeSalesTotal = activeBucket?.sales?.total ?? 0
+  // ✅ FIX: API returns `sales.revenue`, not `sales.total`
+  const rangeSalesTotal = activeBucket?.sales?.revenue ?? 0
   const rangeSalesCount = activeBucket?.sales?.count ?? 0
   const rangePurchasesTotal = activeBucket?.purchases?.total ?? 0
   const rangePurchasesCount = activeBucket?.purchases?.count ?? 0
   const rangeExpensesTotal = activeBucket?.expenses?.total ?? 0
 
-  // ✅ Profit now comes straight from the server (COGS-aware)
+  // ✅ Profit comes straight from the server (COGS-aware)
   const rangeGrossProfit = activeBucket?.grossProfit ?? 0
   const rangeNetProfit = activeBucket?.netProfit ?? 0
   const rangeCogs = activeBucket?.cogs ?? 0
@@ -110,7 +111,8 @@ export default function DashboardScreen(): React.JSX.Element {
   // ================================================================
   // MONTH SNAPSHOT (used by the Cash & Accounts section)
   // ================================================================
-  const monthSalesTotal = dashboardData?.month?.sales?.total ?? 0
+  // ✅ FIX: same field-name correction for month
+  const monthSalesTotal = dashboardData?.month?.sales?.revenue ?? 0
   const monthSalesCount = dashboardData?.month?.sales?.count ?? 0
   const monthPurchasesTotal = dashboardData?.month?.purchases?.total ?? 0
   const monthPurchasesCount = dashboardData?.month?.purchases?.count ?? 0
@@ -125,8 +127,9 @@ export default function DashboardScreen(): React.JSX.Element {
   const totalProducts = dashboardData?.totals?.products ?? 0
   const lowStockCount = dashboardData?.totals?.lowStock ?? 0
   const outOfStockCount = dashboardData?.totals?.outOfStock ?? 0
-  const receivablesTotal = dashboardData?.totals?.receivables ?? 0
-  const payablesTotal = dashboardData?.totals?.payables ?? 0
+  // ✅ FIX: receivables & payables live under `accounts`, not `totals`
+  const receivablesTotal = dashboardData?.accounts?.receivables ?? 0
+  const payablesTotal = dashboardData?.accounts?.payables ?? 0
 
   // ================================================================
   // LOW STOCK

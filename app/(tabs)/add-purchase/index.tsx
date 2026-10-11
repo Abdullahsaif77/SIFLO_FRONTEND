@@ -1,3 +1,4 @@
+// screens/PurchasesScreen.tsx
 import React, { useMemo, useState } from 'react'
 import {
   View,
@@ -28,10 +29,10 @@ import { useGetProductsQuery } from '../../../store/api/ProductsApi'
 
 // ---------- Theme ----------
 const THEME = {
-  primary: '#6366F1', // indigo-500
-  primaryDark: '#4F46E5', // indigo-600
-  primarySoft: '#E0E7FF', // indigo-100
-  primaryTint: '#EEF2FF', // indigo-50
+  primary: '#6366F1',
+  primaryDark: '#4F46E5',
+  primarySoft: '#E0E7FF',
+  primaryTint: '#EEF2FF',
 }
 
 // ---------- Types ----------
@@ -120,7 +121,7 @@ function num(v: string | number): number {
   return Number.isFinite(n) ? n : 0
 }
 
-// ---------- Badges (semantic colors — unchanged) ----------
+// ---------- Badges ----------
 function PaymentBadge({ status }: { status: PaymentStatus }) {
   const tone =
     status === 'paid'
@@ -193,9 +194,9 @@ function PurchaseCard({ purchase, onPress }: { purchase: Purchase; onPress: () =
       <View className="flex-row items-center gap-2">
         <PaymentBadge status={purchase.paymentStatus} />
         {isCancelled && <StatusBadge status="cancelled" />}
-        {purchase.remainingAmount > 0 && (
+        {purchase.remainingAmount > 0 && !isCancelled && (
           <Text className="text-[11px] text-rose-600 font-semibold">
-            Due {formatPKR(purchase.remainingAmount)}
+            Invoice due {formatPKR(purchase.remainingAmount)}
           </Text>
         )}
       </View>
@@ -304,7 +305,7 @@ function InfoRow({
 }
 
 // ================================================================
-// CREATE PURCHASE FORM (Modal)
+// CREATE PURCHASE FORM (Modal)  (unchanged)
 // ================================================================
 function CreatePurchaseModal({
   visible,
@@ -328,7 +329,6 @@ function CreatePurchaseModal({
   const suppliers = suppliersData?.suppliers || suppliersData || []
   const products = productsData?.products || productsData || []
 
-  // Key counter — monotonic, no Date.now() in render
   const [keyCounter, setKeyCounter] = useState(0)
   const nextKey = () => {
     const next = keyCounter + 1
@@ -515,7 +515,6 @@ function CreatePurchaseModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
           >
-            {/* ---------- Supplier ---------- */}
             <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider mb-2">
               Supplier *
             </Text>
@@ -595,7 +594,6 @@ function CreatePurchaseModal({
               </View>
             )}
 
-            {/* ---------- Items ---------- */}
             <View className="flex-row items-center justify-between mb-2 mt-2">
               <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider">
                 Items *
@@ -694,7 +692,6 @@ function CreatePurchaseModal({
               </View>
             ))}
 
-            {/* ---------- Discount + Tax ---------- */}
             <View className="flex-row gap-2 mb-3">
               <View className="flex-1">
                 <Text className="text-[10px] text-gray-500 mb-1 ml-1">Discount</Text>
@@ -739,7 +736,6 @@ function CreatePurchaseModal({
               </View>
             </View>
 
-            {/* ---------- Payment Method ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Payment Method</Text>
             <ScrollView
               horizontal
@@ -769,7 +765,6 @@ function CreatePurchaseModal({
               })}
             </ScrollView>
 
-            {/* ---------- Paid Amount ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Paid Amount (Rs)</Text>
             <View className="flex-row mb-1">
               <TextInput
@@ -795,7 +790,6 @@ function CreatePurchaseModal({
               <View className="mb-3" />
             )}
 
-            {/* ---------- Notes ---------- */}
             <Text className="text-[10px] text-gray-500 mb-1 ml-1">Notes</Text>
             <TextInput
               className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-[13px] text-gray-900 mb-4"
@@ -806,7 +800,6 @@ function CreatePurchaseModal({
               multiline
             />
 
-            {/* ---------- Totals summary ---------- */}
             <View className="bg-indigo-50 rounded-2xl p-4 mb-4">
               <View className="flex-row justify-between mb-1.5">
                 <Text className="text-[12px] text-gray-600">Subtotal</Text>
@@ -847,7 +840,6 @@ function CreatePurchaseModal({
               </View>
             </View>
 
-            {/* ---------- Submit ---------- */}
             <TouchableOpacity
               className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 ${
                 submitting ? 'bg-indigo-300' : 'bg-indigo-500'
@@ -868,7 +860,6 @@ function CreatePurchaseModal({
         </View>
       </View>
 
-      {/* ---------- Product Picker Sub-Modal ---------- */}
       <Modal
         visible={pickerFor !== null}
         animationType="slide"
@@ -972,6 +963,14 @@ export default function PurchasesScreen() {
   const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | PurchaseStatus>('all')
 
+  // Cancel modal state
+  const [cancelModal, setCancelModal] = useState<{
+    open: boolean
+    id: string
+    invoice: string
+  }>({ open: false, id: '', invoice: '' })
+  const [cancelReason, setCancelReason] = useState('')
+
   const {
     data: purchasesData,
     isLoading,
@@ -1007,46 +1006,112 @@ export default function PurchasesScreen() {
 
   const [cancelPurchase, { isLoading: cancelling }] = useCancelPurchaseMutation()
 
-  const handleCancel = (id: string, invoiceNumber: string) => {
-    Alert.prompt
-      ? Alert.prompt(
-          'Cancel Purchase',
-          `Cancel ${invoiceNumber}? Please provide a reason:`,
-          [
-            { text: 'Back', style: 'cancel' },
-            {
-              text: 'Cancel Purchase',
-              style: 'destructive',
-              onPress: async (reason?: string) => {
-                try {
-                  await cancelPurchase({ id, reason: reason || '' }).unwrap()
-                  Alert.alert('Success', 'Purchase cancelled')
-                  refetch()
-                } catch (err: any) {
-                  Alert.alert('Error', err?.data?.message || 'Failed to cancel purchase')
-                }
-              },
-            },
-          ],
-          'plain-text'
-        )
-      : Alert.alert('Cancel Purchase', `Are you sure you want to cancel ${invoiceNumber}?`, [
-          { text: 'Back', style: 'cancel' },
-          {
-            text: 'Cancel Purchase',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await cancelPurchase({ id, reason: '' }).unwrap()
-                Alert.alert('Success', 'Purchase cancelled')
-                refetch()
-              } catch (err: any) {
-                Alert.alert('Error', err?.data?.message || 'Failed to cancel purchase')
-              }
-            },
-          },
-        ])
+  // ---- Cancel handlers ----
+  const promptCancel = (id: string, invoiceNumber: string) => {
+    setCancelReason('')
+    setCancelModal({ open: true, id, invoice: invoiceNumber })
   }
+
+  const confirmCancel = async () => {
+    const { id } = cancelModal
+    if (!id) return
+    try {
+      await cancelPurchase({ id, reason: cancelReason || '' }).unwrap()
+      setCancelModal({ open: false, id: '', invoice: '' })
+      setCancelReason('')
+      Alert.alert('Success', 'Purchase cancelled')
+      refetch()
+    } catch (err: any) {
+      Alert.alert('Error', err?.data?.message || 'Failed to cancel purchase')
+    }
+  }
+
+  const closeCancelModal = () => {
+    setCancelModal({ open: false, id: '', invoice: '' })
+    setCancelReason('')
+  }
+
+  // ---- Cancel Modal (shared between views) ----
+  const cancelModalEl = (
+    <Modal
+      visible={cancelModal.open}
+      animationType="slide"
+      transparent
+      onRequestClose={closeCancelModal}
+    >
+      <View className="flex-1 bg-black/50 justify-end">
+        <View className="bg-white rounded-t-3xl p-5" style={{ maxHeight: '80%' }}>
+          <View className="items-center pb-3">
+            <View className="w-10 h-1 rounded-full bg-gray-300" />
+          </View>
+
+          <View className="flex-row items-center mb-4">
+            <View className="w-10 h-10 rounded-full bg-rose-50 items-center justify-center mr-3">
+              <Ionicons name="close-circle-outline" size={20} color="#F43F5E" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-[16px] font-bold text-gray-900">Cancel Purchase</Text>
+              <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1}>
+                {cancelModal.invoice}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={closeCancelModal}
+              className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+            >
+              <Ionicons name="close" size={18} color="#111827" />
+            </TouchableOpacity>
+          </View>
+
+          <Text className="text-[12px] font-semibold text-gray-700 mb-2">Reason (optional)</Text>
+          <TextInput
+            className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[14px] text-gray-900 mb-2"
+            placeholder="e.g. Duplicate entry, wrong supplier"
+            placeholderTextColor="#9CA3AF"
+            value={cancelReason}
+            onChangeText={setCancelReason}
+            multiline
+            numberOfLines={3}
+            style={{ minHeight: 80, textAlignVertical: 'top' }}
+          />
+
+          <View className="bg-rose-50 border border-rose-100 rounded-xl px-4 py-3 mb-4 mt-3">
+            <Text className="text-[12px] text-rose-700">
+              Stock will be re-deducted and the supplier&apos;s balance will be restored. This
+              action cannot be undone.
+            </Text>
+          </View>
+
+          <View className="flex-row gap-3">
+            <TouchableOpacity
+              className="flex-1 items-center justify-center rounded-2xl bg-gray-100 py-4"
+              onPress={closeCancelModal}
+              disabled={cancelling}
+            >
+              <Text className="text-gray-700 text-[14px] font-semibold">Keep Purchase</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className={`flex-[2] flex-row items-center justify-center rounded-2xl gap-2 py-4 ${
+                cancelling ? 'bg-rose-300' : 'bg-rose-500'
+              }`}
+              onPress={confirmCancel}
+              disabled={cancelling}
+            >
+              {cancelling ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="close-circle" size={18} color="#FFFFFF" />
+                  <Text className="text-white text-[14px] font-bold">Cancel Purchase</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  )
 
   if (isLoading) {
     return (
@@ -1058,155 +1123,167 @@ export default function PurchasesScreen() {
   }
 
   // ================================================================
-  // DETAILS
+  // DETAILS — wrap in fragment so the cancel modal renders here too
   // ================================================================
   if (mode === 'details' && selectedPurchase) {
     const p = selectedPurchase
     const isCancelled = p.status === 'cancelled'
 
     return (
-      <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
-        <View className="flex-row items-center justify-between px-5 py-3 bg-white border-b border-gray-100">
-          <TouchableOpacity
-            className="w-10 h-10 rounded-full items-center justify-center bg-gray-100"
-            onPress={() => {
-              setMode('list')
-              setSelectedId(null)
-            }}
-          >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
-          </TouchableOpacity>
-          <Text className="text-[16px] font-bold text-gray-900">Purchase</Text>
-          <View className="w-10" />
-        </View>
-
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <View className="items-center mb-6">
-            <View className="w-20 h-20 rounded-2xl bg-indigo-50 items-center justify-center mb-3">
-              <Ionicons name="cart-outline" size={36} color={THEME.primary} />
-            </View>
-            <Text className="text-[20px] font-bold text-gray-900 text-center">
-              {p.invoiceNumber}
-            </Text>
-            <Text className="text-[12px] text-gray-500 mt-1">{formatDate(p.createdAt)}</Text>
-            <View className="flex-row items-center mt-2 gap-2">
-              <PaymentBadge status={p.paymentStatus} />
-              {isCancelled && <StatusBadge status="cancelled" />}
-            </View>
-          </View>
-
-          <View className="flex-row gap-3 mb-4">
-            <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
-              <Text className="text-[11px] font-medium text-gray-500 mb-1">Grand Total</Text>
-              <Text className="text-[18px] font-bold text-gray-900">{formatPKR(p.grandTotal)}</Text>
-            </View>
-            <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
-              <Text className="text-[11px] font-medium text-gray-500 mb-1">Remaining</Text>
-              <Text
-                className={`text-[18px] font-bold ${
-                  p.remainingAmount > 0 ? 'text-rose-600' : 'text-gray-900'
-                }`}
-              >
-                {formatPKR(p.remainingAmount)}
-              </Text>
-            </View>
-          </View>
-
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">Supplier</Text>
-            <InfoRow icon="person-outline" label="Name" value={getSupplierName(p)} />
-            <InfoRow icon="call-outline" label="Phone" value={p.supplierPhone || '—'} />
-            {typeof p.supplier !== 'string' && p.supplier?.email ? (
-              <InfoRow icon="mail-outline" label="Email" value={p.supplier.email} />
-            ) : null}
-            {typeof p.supplier !== 'string' && p.supplier?.company ? (
-              <InfoRow icon="business-outline" label="Company" value={p.supplier.company} />
-            ) : null}
-            {typeof p.supplier !== 'string' && p.supplier?.address ? (
-              <InfoRow icon="location-outline" label="Address" value={p.supplier.address} isLast />
-            ) : null}
-          </View>
-
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">
-              Items ({p.items.length})
-            </Text>
-            {p.items.map((it, idx) => (
-              <View
-                key={idx}
-                className={`py-3 ${idx !== p.items.length - 1 ? 'border-b border-gray-100' : ''}`}
-              >
-                <View className="flex-row items-center justify-between mb-1">
-                  <Text
-                    className="text-[13px] font-semibold text-gray-900 flex-1"
-                    numberOfLines={1}
-                  >
-                    {it.name}
-                  </Text>
-                  <Text className="text-[13px] font-bold text-gray-900 ml-2">
-                    {formatPKR(it.subtotal)}
-                  </Text>
-                </View>
-                <View className="flex-row items-center">
-                  <Text className="text-[11px] text-gray-500">
-                    {it.quantity} × {formatPKR(it.price)}
-                  </Text>
-                  {it.discount > 0 && (
-                    <Text className="text-[11px] text-rose-500 ml-2">
-                      -{formatPKR(it.discount)}
-                    </Text>
-                  )}
-                  {it.sku ? <Text className="text-[11px] text-gray-400 ml-2">{it.sku}</Text> : null}
-                </View>
-              </View>
-            ))}
-          </View>
-
-          <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-            <Text className="text-[13px] font-bold text-gray-900 mb-3">Summary</Text>
-            <InfoRow icon="receipt-outline" label="Subtotal" value={formatPKR(p.subtotal)} />
-            <InfoRow
-              icon="pricetag-outline"
-              label={`Discount ${p.discountType === 'percent' ? '(%)' : ''}`}
-              value={`-${formatPKR(p.discount)}`}
-            />
-            <InfoRow icon="calculator-outline" label="Tax" value={formatPKR(p.tax)} />
-            <InfoRow icon="cash-outline" label="Paid" value={formatPKR(p.paidAmount)} />
-            <InfoRow
-              icon="wallet-outline"
-              label="Remaining"
-              value={formatPKR(p.remainingAmount)}
-              isLast
-            />
-          </View>
-
-          {p.notes ? (
-            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
-              <Text className="text-[13px] font-bold text-gray-900 mb-2">Notes</Text>
-              <Text className="text-[13px] text-gray-600 leading-5">{p.notes}</Text>
-            </View>
-          ) : null}
-
-          {!isCancelled && (
+      <>
+        <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+          <View className="flex-row items-center justify-between px-5 py-3 bg-white border-b border-gray-100">
             <TouchableOpacity
-              className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-2 border ${
-                cancelling ? 'bg-rose-100 border-rose-200' : 'bg-rose-50 border-rose-100'
-              }`}
-              onPress={() => handleCancel(p._id, p.invoiceNumber)}
-              disabled={cancelling}
+              className="w-10 h-10 rounded-full items-center justify-center bg-gray-100"
+              onPress={() => {
+                setMode('list')
+                setSelectedId(null)
+              }}
             >
-              {cancelling ? (
-                <ActivityIndicator size="small" color="#F43F5E" />
-              ) : (
-                <>
-                  <Ionicons name="close-circle-outline" size={18} color="#F43F5E" />
-                  <Text className="text-rose-600 text-base font-semibold">Cancel Purchase</Text>
-                </>
-              )}
+              <Ionicons name="arrow-back" size={22} color="#111827" />
             </TouchableOpacity>
-          )}
-        </ScrollView>
-      </SafeAreaView>
+            <Text className="text-[16px] font-bold text-gray-900">Purchase</Text>
+            <View className="w-10" />
+          </View>
+
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+            <View className="items-center mb-6">
+              <View className="w-20 h-20 rounded-2xl bg-indigo-50 items-center justify-center mb-3">
+                <Ionicons name="cart-outline" size={36} color={THEME.primary} />
+              </View>
+              <Text className="text-[20px] font-bold text-gray-900 text-center">
+                {p.invoiceNumber}
+              </Text>
+              <Text className="text-[12px] text-gray-500 mt-1">{formatDate(p.createdAt)}</Text>
+              <View className="flex-row items-center mt-2 gap-2">
+                <PaymentBadge status={p.paymentStatus} />
+                {isCancelled && <StatusBadge status="cancelled" />}
+              </View>
+            </View>
+
+            <View className="flex-row gap-3 mb-4">
+              <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
+                <Text className="text-[11px] font-medium text-gray-500 mb-1">Grand Total</Text>
+                <Text className="text-[18px] font-bold text-gray-900">
+                  {formatPKR(p.grandTotal)}
+                </Text>
+              </View>
+              <View className="flex-1 bg-white rounded-2xl border border-gray-100 p-4">
+                <Text className="text-[11px] font-medium text-gray-500 mb-1">Remaining</Text>
+                <Text
+                  className={`text-[18px] font-bold ${
+                    p.remainingAmount > 0 ? 'text-rose-600' : 'text-gray-900'
+                  }`}
+                >
+                  {formatPKR(p.remainingAmount)}
+                </Text>
+              </View>
+            </View>
+
+            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">Supplier</Text>
+              <InfoRow icon="person-outline" label="Name" value={getSupplierName(p)} />
+              <InfoRow icon="call-outline" label="Phone" value={p.supplierPhone || '—'} />
+              {typeof p.supplier !== 'string' && p.supplier?.email ? (
+                <InfoRow icon="mail-outline" label="Email" value={p.supplier.email} />
+              ) : null}
+              {typeof p.supplier !== 'string' && p.supplier?.company ? (
+                <InfoRow icon="business-outline" label="Company" value={p.supplier.company} />
+              ) : null}
+              {typeof p.supplier !== 'string' && p.supplier?.address ? (
+                <InfoRow
+                  icon="location-outline"
+                  label="Address"
+                  value={p.supplier.address}
+                  isLast
+                />
+              ) : null}
+            </View>
+
+            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">
+                Items ({p.items.length})
+              </Text>
+              {p.items.map((it, idx) => (
+                <View
+                  key={idx}
+                  className={`py-3 ${idx !== p.items.length - 1 ? 'border-b border-gray-100' : ''}`}
+                >
+                  <View className="flex-row items-center justify-between mb-1">
+                    <Text
+                      className="text-[13px] font-semibold text-gray-900 flex-1"
+                      numberOfLines={1}
+                    >
+                      {it.name}
+                    </Text>
+                    <Text className="text-[13px] font-bold text-gray-900 ml-2">
+                      {formatPKR(it.subtotal)}
+                    </Text>
+                  </View>
+                  <View className="flex-row items-center">
+                    <Text className="text-[11px] text-gray-500">
+                      {it.quantity} × {formatPKR(it.price)}
+                    </Text>
+                    {it.discount > 0 && (
+                      <Text className="text-[11px] text-rose-500 ml-2">
+                        -{formatPKR(it.discount)}
+                      </Text>
+                    )}
+                    {it.sku ? (
+                      <Text className="text-[11px] text-gray-400 ml-2">{it.sku}</Text>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+              <Text className="text-[13px] font-bold text-gray-900 mb-3">Summary</Text>
+              <InfoRow icon="receipt-outline" label="Subtotal" value={formatPKR(p.subtotal)} />
+              <InfoRow
+                icon="pricetag-outline"
+                label={`Discount ${p.discountType === 'percent' ? '(%)' : ''}`}
+                value={`-${formatPKR(p.discount)}`}
+              />
+              <InfoRow icon="calculator-outline" label="Tax" value={formatPKR(p.tax)} />
+              <InfoRow icon="cash-outline" label="Paid" value={formatPKR(p.paidAmount)} />
+              <InfoRow
+                icon="wallet-outline"
+                label="Remaining"
+                value={formatPKR(p.remainingAmount)}
+                isLast
+              />
+            </View>
+
+            {p.notes ? (
+              <View className="bg-white rounded-2xl border border-gray-100 p-4 mb-4">
+                <Text className="text-[13px] font-bold text-gray-900 mb-2">Notes</Text>
+                <Text className="text-[13px] text-gray-600 leading-5">{p.notes}</Text>
+              </View>
+            ) : null}
+
+            {!isCancelled && (
+              <TouchableOpacity
+                className={`flex-row items-center justify-center h-14 rounded-[14px] gap-2 mt-2 border ${
+                  cancelling ? 'bg-rose-100 border-rose-200' : 'bg-rose-50 border-rose-100'
+                }`}
+                onPress={() => promptCancel(p._id, p.invoiceNumber)}
+                disabled={cancelling}
+              >
+                {cancelling ? (
+                  <ActivityIndicator size="small" color="#F43F5E" />
+                ) : (
+                  <>
+                    <Ionicons name="close-circle-outline" size={18} color="#F43F5E" />
+                    <Text className="text-rose-600 text-base font-semibold">Cancel Purchase</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+        {cancelModalEl}
+      </>
     )
   }
 
@@ -1229,101 +1306,108 @@ export default function PurchasesScreen() {
     .reduce((sum, p) => sum + (p.remainingAmount || 0), 0)
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
-      <View className="px-5 pt-4 pb-3 bg-white">
-        <View className="flex-row items-center justify-between mb-3">
-          <View className="flex-1">
-            <Text className="text-[24px] font-bold text-gray-900">Purchases</Text>
-            <View className="flex-row items-center mt-1">
-              <Text className="text-[12px] text-gray-500">{purchases.length} total</Text>
-              {totalDue > 0 && (
-                <>
-                  <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
-                  <View className="flex-row items-center bg-rose-50 px-2 py-0.5 rounded-full">
-                    <Ionicons name="alert-circle" size={10} color="#F43F5E" />
-                    <Text className="text-[11px] font-semibold text-rose-700 ml-1">
-                      {formatPKR(totalDue)} due
-                    </Text>
-                  </View>
-                </>
-              )}
+    <>
+      <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+        <View className="px-5 pt-4 pb-3 bg-white">
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="flex-1">
+              <Text className="text-[24px] font-bold text-gray-900">Purchases</Text>
+              <View className="flex-row items-center mt-1">
+                <Text className="text-[12px] text-gray-500">{purchases.length} total</Text>
+                {totalDue > 0 && (
+                  <>
+                    <View className="w-1 h-1 rounded-full bg-gray-300 mx-1.5" />
+                    <View className="flex-row items-center bg-rose-50 px-2 py-0.5 rounded-full">
+                      <Ionicons name="alert-circle" size={10} color="#F43F5E" />
+                      <Text className="text-[11px] font-semibold text-rose-700 ml-1">
+                        {formatPKR(totalDue)} due
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </View>
             </View>
+
+            <TouchableOpacity
+              className="flex-row items-center bg-indigo-500 pl-3 pr-4 h-11 rounded-full"
+              onPress={() => setMode('add')}
+            >
+              <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+              </View>
+              <Text className="text-white text-[13px] font-bold">New Purchase</Text>
+            </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            className="flex-row items-center bg-indigo-500 pl-3 pr-4 h-11 rounded-full"
-            onPress={() => setMode('add')}
-          >
-            <View className="w-7 h-7 rounded-full bg-white/20 items-center justify-center mr-2">
-              <Ionicons name="add" size={18} color="#FFFFFF" />
-            </View>
-            <Text className="text-white text-[13px] font-bold">New Purchase</Text>
-          </TouchableOpacity>
-        </View>
+          <View className="mb-3">
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by invoice, supplier, phone"
+            />
+          </View>
 
-        <View className="mb-3">
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search by invoice, supplier, phone"
-          />
-        </View>
+          <View className="mb-2">
+            <FilterChips
+              options={paymentOptions}
+              value={paymentFilter}
+              onChange={(v) => setPaymentFilter(v as any)}
+              allLabel="All Payments"
+            />
+          </View>
 
-        <View className="mb-2">
           <FilterChips
-            options={paymentOptions}
-            value={paymentFilter}
-            onChange={(v) => setPaymentFilter(v as any)}
-            allLabel="All Payments"
+            options={statusOptions}
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v as any)}
+            allLabel="All Status"
           />
         </View>
 
-        <FilterChips
-          options={statusOptions}
-          value={statusFilter}
-          onChange={(v) => setStatusFilter(v as any)}
-          allLabel="All Status"
-        />
-      </View>
+        <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
+          <Text className="text-[12px] text-gray-500">
+            {purchases.length} result{purchases.length !== 1 ? 's' : ''}
+          </Text>
+        </View>
 
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
-        <Text className="text-[12px] text-gray-500">
-          {purchases.length} result{purchases.length !== 1 ? 's' : ''}
-        </Text>
-      </View>
-
-      <FlatList<Purchase>
-        data={purchases}
-        keyExtractor={(item) => item._id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={isFetching || searching} onRefresh={refetch} />}
-        renderItem={({ item }) => (
-          <PurchaseCard
-            purchase={item}
-            onPress={() => {
-              setSelectedId(item._id)
-              setMode('details')
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View className="items-center justify-center py-16">
-            <View className="w-14 h-14 rounded-2xl bg-gray-100 items-center justify-center mb-3">
-              <Ionicons name="cart-outline" size={24} color="#9CA3AF" />
+        <FlatList<Purchase>
+          data={purchases}
+          keyExtractor={(item) => item._id}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+          refreshControl={
+            <RefreshControl refreshing={isFetching || searching} onRefresh={refetch} />
+          }
+          renderItem={({ item }) => (
+            <PurchaseCard
+              purchase={item}
+              onPress={() => {
+                setSelectedId(item._id)
+                setMode('details')
+              }}
+            />
+          )}
+          ListEmptyComponent={
+            <View className="items-center justify-center py-16">
+              <View className="w-14 h-14 rounded-2xl bg-gray-100 items-center justify-center mb-3">
+                <Ionicons name="cart-outline" size={24} color="#9CA3AF" />
+              </View>
+              <Text className="text-[14px] font-semibold text-gray-900">No purchases found</Text>
+              <Text className="text-[12px] text-gray-500 mt-1">
+                Try a different search or filter
+              </Text>
             </View>
-            <Text className="text-[14px] font-semibold text-gray-900">No purchases found</Text>
-            <Text className="text-[12px] text-gray-500 mt-1">Try a different search or filter</Text>
-          </View>
-        }
-      />
+          }
+        />
 
-      <CreatePurchaseModal
-        visible={mode === 'add'}
-        onClose={() => setMode('list')}
-        onCreated={() => {
-          refetch()
-        }}
-      />
-    </SafeAreaView>
+        <CreatePurchaseModal
+          visible={mode === 'add'}
+          onClose={() => setMode('list')}
+          onCreated={() => {
+            refetch()
+          }}
+        />
+      </SafeAreaView>
+      {cancelModalEl}
+    </>
   )
 }

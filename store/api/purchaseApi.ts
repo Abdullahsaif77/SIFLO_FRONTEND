@@ -49,9 +49,10 @@ export const PurchaseApi = apiSlice.injectEndpoints({
 
     // POST /:id/cancel-purchase
     cancelPurchase: build.mutation({
-      query: (id) => ({
+      query: ({ id, reason }) => ({
         url: `/cancel-purchase/${id}`,
         method: 'POST',
+        body: reason,
       }),
     }),
   }),

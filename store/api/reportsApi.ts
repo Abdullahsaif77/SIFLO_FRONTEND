@@ -8,7 +8,7 @@ export const ReportsApi = apiSlice.injectEndpoints({
     // ================================================================
     getDashboard: build.query({
       query: (params) => ({
-        url: '/dashboard-reports',
+        url: '/dashboard',
         method: 'GET',
         params,
       }),

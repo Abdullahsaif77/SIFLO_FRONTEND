@@ -79,7 +79,9 @@ type PurchaseReturn = {
 
 type ScreenMode = 'list' | 'details' | 'add'
 
+// ✅ Selection is now EXPLICIT and independent of the qty value.
 type DraftItemState = {
+  selected: boolean
   quantity: string
 }
 
@@ -298,7 +300,7 @@ function InfoRow({
 }
 
 // ================================================================
-// CREATE RETURN MODAL  (unchanged)
+// CREATE RETURN MODAL  (fixed selection state)
 // ================================================================
 function CreateReturnModal({
   visible,
@@ -336,6 +338,9 @@ function CreateReturnModal({
     const list = returnableData?.returnableItems || []
     return list.map((ri: any) => {
       const edit = itemEdits[ri.product]
+      // Selection is EXPLICIT — independent of the qty value.
+      const selected = !!edit?.selected
+      // Qty is preserved even when unselected so re-checking restores it.
       const quantity = edit?.quantity ?? ''
       const qtyNum = num(quantity)
       return {
@@ -348,7 +353,7 @@ function CreateReturnModal({
         availableToReturn: ri.availableToReturn,
         price: ri.price,
         quantity,
-        selected: qtyNum > 0,
+        selected,
         lineTotal: qtyNum * ri.price,
       }
     })
@@ -375,21 +380,41 @@ function CreateReturnModal({
 
   const toggleItem = (productId: string) => {
     setItemEdits((prev) => {
-      const current = prev[productId]?.quantity ?? ''
-      const isOn = num(current) > 0
+      const prevEdit = prev[productId]
+      const wasSelected = !!prevEdit?.selected
+      // On first check, seed qty with '1' if empty. On uncheck, keep the qty.
+      const quantity = prevEdit?.quantity ?? ''
       return {
         ...prev,
-        [productId]: { quantity: isOn ? '' : '1' },
+        [productId]: {
+          selected: !wasSelected,
+          quantity: !wasSelected && quantity === '' ? '1' : quantity,
+        },
       }
+    })
+    // Clear any qty error for this row since the user is interacting again.
+    setErrors((prev) => {
+      const next = { ...prev }
+      Object.keys(next)
+        .filter((k) => k.startsWith(`item-${productId}-`))
+        .forEach((k) => delete next[k])
+      return next
     })
   }
 
   const setItemQty = (productId: string, qty: string) => {
     const cleaned = qty.replace(/[^0-9]/g, '')
-    setItemEdits((prev) => ({
-      ...prev,
-      [productId]: { quantity: cleaned },
-    }))
+    setItemEdits((prev) => {
+      const prevEdit = prev[productId]
+      return {
+        ...prev,
+        [productId]: {
+          // Typing in the qty field implies intent to include the row.
+          selected: prevEdit?.selected ?? true,
+          quantity: cleaned,
+        },
+      }
+    })
   }
 
   const validate = () => {
@@ -401,7 +426,7 @@ function CreateReturnModal({
       if (!it.selected) return
       const qty = num(it.quantity)
       if (qty <= 0) next[`item-${idx}-qty`] = 'Qty > 0'
-      if (qty > it.availableToReturn) next[`item-${idx}-qty`] = `Max ${it.availableToReturn}`
+      else if (qty > it.availableToReturn) next[`item-${idx}-qty`] = `Max ${it.availableToReturn}`
     })
 
     setErrors(next)
