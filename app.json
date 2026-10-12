@@ -10,14 +10,12 @@
       "supportsTablet": true
     },
     "android": {
-      "usesCleartextTraffic": true,
+      "package": "com.abdullahloen77777.siflofrontend",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
+        "foregroundImage": "./assets/icon2.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "package": "com.abdullahloen77777.siflofrontend"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -25,7 +23,15 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {},
